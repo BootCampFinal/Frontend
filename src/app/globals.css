@@ -1,1 +1,24 @@
 @import "tailwindcss";
+
+/* 피그마의 색과 글자 크기. 이름 뒤 주석은 피그마에서 쓰는 이름이다. */
+@theme {
+  --color-navy: #252d71; /* 브랜드/네이비 */
+  --color-ink-strong: #1b1e2a; /* 텍스트/제목 */
+  --color-ink: #242932; /* 텍스트/기본 */
+  --color-ink-soft: #596574; /* 텍스트/보조 */
+  --color-ink-faint: #69707c; /* 텍스트/흐림 */
+  --color-line: #e2e6ec; /* 선/기본 */
+  --color-danger: #c93a2b; /* 상태/위험 */
+
+  --font-sans: var(--font-noto), "Malgun Gothic", sans-serif;
+
+  --text-title: 29px; /* 제목/섹션 */
+  --text-title--line-height: 39.2px;
+  --text-title--letter-spacing: -0.02em;
+  --text-body: 15px; /* 본문 */
+  --text-body--line-height: 23.3px;
+  --text-label: 14px; /* 보조 */
+  --text-label--line-height: 21.7px;
+  --text-caption: 13px; /* 캡션 */
+  --text-caption--line-height: 20.8px;
+}
