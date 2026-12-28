@@ -1,3 +1,41 @@
+# CLAUDE.md (Frontend)
+
+미정(美定)의 화면. Next.js, TypeScript.
+
+## 먼저 읽을 것
+
+1. `../docs/CLAUDE.md`: 세 레포 공통 규칙
+2. `../docs/README.md`의 「지금 단계」가 가리키는 마일스톤 파일
+3. 이번 작업과 관련된 `../docs/features/` 파일
+
+`../docs`가 없으면 규칙을 추측하지 말고, Docs 레포를 옆 폴더에 받아 달라고 알린다.
+
+이슈를 구현할 때는 `mijeong-issue-coder`, 버그를 고칠 때는 `mijeong-bug-fix`, PR을 리뷰할 때는 `mijeong-pr-review` 스킬을 쓴다. `../docs`와 `../backend`는 읽기만 하고, 고칠 것이 있으면 알린다.
+
+## 코드 규칙
+
+- 폴더와 의존 방향은 `../docs/conventions.md`를 따른다. `python .github/scripts/structure_check.py`로 검사한다. Windows에서 `python`이 안 되면 `py`를 쓴다.
+- API 타입은 Backend에서 자동 생성한 것을 쓴다. 손으로 고치거나 따로 만들지 않는다.
+- 필요한 API가 없거나 모양이 다르면 임시로 맞추지 말고 알린다. 승인받았을 때만 08 명세의 예시로 가짜 응답을 만든다.
+- 고친 칸만 서버로 보낸다. 새로 받은 내용이 입력 중인 칸을 덮어쓰지 않게 한다.
+- WebSocket은 신호로만 쓴다. 저장은 API로 하고, 내용은 API-11로 받는다. 끊기면 다시 연결한다.
+- 버튼을 숨기는 것은 편의일 뿐이다. 권한은 서버가 확인한다.
+- 비어 있을 때, 불러오는 중, 실패했을 때의 화면을 함께 만든다.
+- 동시 편집을 바꾸면 브라우저 두 개로 확인한다. 규칙은 `../docs/decisions/`의 0001과 0002에 있다.
+- 브라우저로 전달되는 환경변수에 비밀값을 넣지 않는다.
+
+## 명령
+
+- 설치: `npm install`
+- 실행: `npm run dev`
+- 코드 검사: `npm run lint`
+- 빌드: `npm run build`
+- 테스트: 도구를 아직 정하지 않았다. `npm test`는 안내만 출력한다.
+
+CSS 방식과 테스트 도구는 프론트 담당이 정한다. 정하기 전에는 임의로 설치하지 말고 묻는다.
+
+---
+
 # 팀 현황 상태메시지 규칙
 
 이 규칙은 Claude Code의 `CLAUDE.md`, Codex의 `AGENTS.md`, Cursor 규칙 등
