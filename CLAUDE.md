@@ -16,6 +16,7 @@
 
 - 폴더와 의존 방향은 `../docs/conventions.md`를 따른다. `python .github/scripts/structure_check.py`로 검사한다. Windows에서 `python`이 안 되면 `py`를 쓴다.
 - API 타입은 Backend에서 자동 생성한 것을 쓴다. 손으로 고치거나 따로 만들지 않는다.
+- 서버는 `src/shared/api/client.ts`의 `request`로만 부른다. 오류는 `message`가 아니라 `code`로 구분한다.
 - 필요한 API가 없거나 모양이 다르면 임시로 맞추지 말고 알린다. 승인받았을 때만 08 명세의 예시로 가짜 응답을 만든다.
 - 고친 칸만 서버로 보낸다. 새로 받은 내용이 입력 중인 칸을 덮어쓰지 않게 한다.
 - WebSocket은 신호로만 쓴다. 저장은 API로 하고, 내용은 API-11로 받는다. 끊기면 다시 연결한다.
@@ -33,6 +34,7 @@
 - 코드 검사: `npm run lint`
 - 빌드: `npm run build`
 - 테스트: `npm test`
+- API 타입 만들기: `npm run api:types` (Backend를 켜는 방법은 README의 「서버 연결」)
 
 ---
 

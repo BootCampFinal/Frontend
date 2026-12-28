@@ -7,7 +7,7 @@
 
 ## 실행 방법
 
-필요한 것: Node.js 24.15 이상(테스트 도구에 필요하다). 지금은 환경변수가 없다.
+필요한 것: Node.js 24.15 이상(테스트 도구에 필요하다).
 
 ```powershell
 npm install
@@ -20,7 +20,14 @@ http://localhost:3000 을 연다. IntelliJ에서는 이 폴더를 열고 `packag
 |---|---|
 | `npm run lint` | 코드 검사 |
 | `npm run build` | 타입 검사와 빌드 |
+| `npm run api:types` | Backend에서 API 타입을 새로 만든다. 아래 「서버 연결」을 먼저 본다 |
 | `npm test` | 테스트를 한 번 실행한다. 고치는 동안 계속 실행하려면 `npx vitest` |
+
+## 서버 연결
+
+- 개발 중 `/api` 요청은 `http://localhost:8080`의 Backend로 넘어간다. 다른 주소를 쓰려면 환경변수 `BACKEND_URL`에 넣고 다시 실행한다. 예: `http://localhost:9090`
+- 서버는 `src/shared/api/client.ts`의 `request`로만 부른다. 실패하면 `ApiError`가 나오고, 화면은 `code`를 보고 동작을 정한다.
+- API 타입은 Backend를 환경변수 `SPRINGDOC_APIDOCS_ENABLED=true`로 켠 뒤 `npm run api:types`로 만든다. `src/shared/api/schema.d.ts`에 생기고, 손으로 고치지 않는다.
 
 ## CSS와 테스트
 
