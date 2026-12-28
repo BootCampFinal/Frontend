@@ -1,0 +1,55 @@
+export type FieldError = { field: string; reason: string };
+
+type Envelope<T> = {
+  success: boolean;
+  data: T;
+  error: { code: string; message: string; fieldErrors: FieldError[]; details: unknown } | null;
+};
+
+/** 화면은 `message`가 아니라 `code`를 보고 동작을 정한다 (08 0.2). 서버에 닿지 못했으면 `code`가 `NETWORK_ERROR`다. */
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+    message: string,
+    readonly fieldErrors: FieldError[] = [],
+    readonly details: unknown = null,
+  ) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
+
+function csrfToken() {
+  const cookie = document.cookie.split("; ").find((item) => item.startsWith("XSRF-TOKEN="));
+  return cookie && decodeURIComponent(cookie.slice("XSRF-TOKEN=".length));
+}
+
+/** 서버를 부르는 유일한 함수. 성공하면 공통 응답의 `data`만 돌려주고, 실패하면 `ApiError`를 던진다. 브라우저에서만 쓴다. */
+export async function request<T>(
+  method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE",
+  path: `/api/${string}`,
+  body?: unknown,
+): Promise<T> {
+  const headers: Record<string, string> = {};
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+  const token = csrfToken();
+  if (method !== "GET" && token) headers["X-XSRF-TOKEN"] = token;
+
+  let status = 0;
+  let envelope: Envelope<T> | null = null;
+  try {
+    const response = await fetch(path, { method, headers, body: JSON.stringify(body) });
+    status = response.status;
+    envelope = await response.json();
+  } catch {
+    // 연결이 안 되거나 JSON이 아닌 응답. 아래에서 NETWORK_ERROR가 된다
+  }
+
+  if (envelope?.success) return envelope.data;
+  if (envelope?.error) {
+    const { code, message, fieldErrors, details } = envelope.error;
+    throw new ApiError(status, code, message, fieldErrors, details);
+  }
+  throw new ApiError(status, "NETWORK_ERROR", "서버에 연결하지 못했습니다.");
+}
