@@ -1,11 +1,11 @@
 """PR 규칙 검사. 세 레포에 같은 파일을 둔다. 원본은 Docs 레포의 이 파일이다.
 
 작업 PR은 develop으로, main에는 develop만 합친다.
-막는 것: develop이 아닌 브랜치에서 main으로 가는 PR, 정해진 모양이 아닌 브랜치 이름, 이슈 링크가 없는 본문, 이슈를 자동으로 닫는 말,
+막는 것: develop이 아닌 브랜치에서 main으로 가는 PR, 정해진 모양이 아닌 브랜치 이름, 이슈 링크가 없는 본문,
 비밀값, 이미 합쳐진 DB 마이그레이션의 수정.
 develop에서 main으로 가는 PR은 브랜치 이름과 이슈 링크를 보지 않는다.
 
-환경변수: BASE_REF, HEAD_REF, TITLE, BODY, BASE_SHA, HEAD_SHA
+환경변수: BASE_REF, HEAD_REF, BODY, BASE_SHA, HEAD_SHA
 비밀값은 흔한 모양만 찾는다. 통과해도 비밀값이 없다는 보장은 아니다.
 """
 import os
@@ -15,9 +15,6 @@ import sys
 
 MIGRATIONS = "src/main/resources/db/migration/"
 BRANCH = re.compile(r"(feature|fix|docs|chore)/\d+-\S+")
-CLOSING = re.compile(
-    r"(?<![A-Za-z0-9_])(close[sd]?|fix(e[sd])?|resolve[sd]?):?\s+"
-    r"([\w.-]+/[\w.-]+)?(#\d+|https://github\.com/\S+/issues/\d+)", re.I)
 ISSUE = re.compile(r"#\d+|/issues/\d+")
 SECRET_FILE = re.compile(r"(\.env(\..+)?|.+\.(pem|key|p12|pfx|jks)|id_(rsa|ed25519))", re.I)
 SECRET_VALUE = re.compile(
@@ -35,7 +32,7 @@ def git(*args):
                           check=True, capture_output=True, encoding="utf-8", errors="replace").stdout
 
 
-def check_text(base, branch, title, body):
+def check_text(base, branch, body):
     body = re.sub(r"<!--.*?-->", "", body, flags=re.S)
     errors = []
     release = base == "main" and branch == "develop"
@@ -45,10 +42,8 @@ def check_text(base, branch, title, body):
         errors.append(f"브랜치 이름은 feature/이슈번호-짧은-이름 모양이어야 합니다. "
                       f"feature, fix, docs, chore를 쓸 수 있습니다. 지금: {branch}")
     if not release and not ISSUE.search(body):
-        errors.append("PR 본문의 「관련 이슈」에 이 레포의 이슈 번호나 링크를 적어 주세요.")
-    if CLOSING.search(title) or CLOSING.search(body):
-        errors.append("Closes, Fixes, Resolves를 쓰지 않습니다. "
-                      "완료 조건을 확인한 뒤 이슈를 직접 닫습니다.")
+        errors.append("PR 본문의 「관련 이슈」에 Close #이슈번호를 적어 주세요. "
+                      "아직 닫으면 안 되는 이슈면 번호만 적습니다.")
     return errors
 
 
@@ -96,7 +91,7 @@ def check_migrations(base, head):
 def main():
     env = os.environ
     base, head = env["BASE_SHA"], env["HEAD_SHA"]
-    errors = (check_text(env["BASE_REF"], env["HEAD_REF"], env["TITLE"], env.get("BODY", ""))
+    errors = (check_text(env["BASE_REF"], env["HEAD_REF"], env.get("BODY", ""))
               + check_secrets(base, head) + check_migrations(base, head))
     for error in errors:
         print(f"::error::{error}")
