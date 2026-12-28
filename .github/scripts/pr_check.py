@@ -1,9 +1,11 @@
 """PR 규칙 검사. 세 레포에 같은 파일을 둔다. 원본은 Docs 레포의 이 파일이다.
 
-막는 것: 정해진 모양이 아닌 브랜치 이름, 이슈 링크가 없는 본문, 이슈를 자동으로 닫는 말,
-비밀값, 이미 main에 있는 DB 마이그레이션의 수정.
+작업 PR은 develop으로, main에는 develop만 합친다.
+막는 것: develop이 아닌 브랜치에서 main으로 가는 PR, 정해진 모양이 아닌 브랜치 이름, 이슈 링크가 없는 본문, 이슈를 자동으로 닫는 말,
+비밀값, 이미 합쳐진 DB 마이그레이션의 수정.
+develop에서 main으로 가는 PR은 브랜치 이름과 이슈 링크를 보지 않는다.
 
-환경변수: HEAD_REF, TITLE, BODY, BASE_SHA, HEAD_SHA
+환경변수: BASE_REF, HEAD_REF, TITLE, BODY, BASE_SHA, HEAD_SHA
 비밀값은 흔한 모양만 찾는다. 통과해도 비밀값이 없다는 보장은 아니다.
 """
 import os
@@ -33,13 +35,16 @@ def git(*args):
                           check=True, capture_output=True, encoding="utf-8", errors="replace").stdout
 
 
-def check_text(branch, title, body):
+def check_text(base, branch, title, body):
     body = re.sub(r"<!--.*?-->", "", body, flags=re.S)
     errors = []
-    if not BRANCH.fullmatch(branch):
+    release = base == "main" and branch == "develop"
+    if base == "main" and not release:
+        errors.append("main에는 develop만 합칩니다. PR의 base를 develop으로 바꿔 주세요.")
+    if not release and not BRANCH.fullmatch(branch):
         errors.append(f"브랜치 이름은 feature/이슈번호-짧은-이름 모양이어야 합니다. "
                       f"feature, fix, docs, chore를 쓸 수 있습니다. 지금: {branch}")
-    if not ISSUE.search(body):
+    if not release and not ISSUE.search(body):
         errors.append("PR 본문의 「관련 이슈」에 Docs 이슈 번호나 링크를 적어 주세요.")
     if CLOSING.search(title) or CLOSING.search(body):
         errors.append("Closes, Fixes, Resolves를 쓰지 않습니다. "
@@ -78,11 +83,11 @@ def check_migrations(base, head):
             continue
         match = VERSION.fullmatch(name)
         if status != "A":
-            errors.append(f"{path}: main에 있는 마이그레이션은 고치거나 지우지 않습니다. 새 파일을 더해 주세요.")
+            errors.append(f"{path}: 이미 합쳐진 마이그레이션은 고치거나 지우지 않습니다. 새 파일을 더해 주세요.")
         elif not match:
             errors.append(f"{path}: 파일 이름은 V번호__설명.sql 모양이어야 합니다.")
         elif int(match[1]) <= last or int(match[1]) in added:
-            errors.append(f"{path}: 번호가 겹치거나 main보다 낮습니다. 마지막 번호 다음을 써 주세요.")
+            errors.append(f"{path}: 번호가 겹치거나 이미 합쳐진 것보다 낮습니다. 마지막 번호 다음을 써 주세요.")
         else:
             added.append(int(match[1]))
     return errors
@@ -91,7 +96,7 @@ def check_migrations(base, head):
 def main():
     env = os.environ
     base, head = env["BASE_SHA"], env["HEAD_SHA"]
-    errors = (check_text(env["HEAD_REF"], env["TITLE"], env.get("BODY", ""))
+    errors = (check_text(env["BASE_REF"], env["HEAD_REF"], env["TITLE"], env.get("BODY", ""))
               + check_secrets(base, head) + check_migrations(base, head))
     for error in errors:
         print(f"::error::{error}")
