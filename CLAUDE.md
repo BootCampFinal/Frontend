@@ -1,6 +1,6 @@
 # CLAUDE.md (Frontend)
 
-미정(美定)의 화면. Next.js, TypeScript.
+미정(美定)의 화면. Next.js, TypeScript, Tailwind CSS.
 
 ## 먼저 읽을 것
 
@@ -23,6 +23,8 @@
 - 비어 있을 때, 불러오는 중, 실패했을 때의 화면을 함께 만든다.
 - 동시 편집을 바꾸면 브라우저 두 개로 확인한다. 규칙은 `../docs/decisions/`의 0001과 0002에 있다.
 - 브라우저로 전달되는 환경변수에 비밀값을 넣지 않는다.
+- CSS는 Tailwind CSS로 쓴다. 함께 쓰는 색과 글자 크기는 `src/app/globals.css`의 `@theme`에 둔다.
+- 테스트는 Vitest와 Testing Library로 쓰고, 테스트할 파일 옆에 `이름.test.tsx`로 둔다.
 
 ## 명령
 
@@ -30,9 +32,7 @@
 - 실행: `npm run dev`
 - 코드 검사: `npm run lint`
 - 빌드: `npm run build`
-- 테스트: 도구를 아직 정하지 않았다. `npm test`는 안내만 출력한다.
-
-CSS 방식과 테스트 도구는 프론트 담당이 정한다. 정하기 전에는 임의로 설치하지 말고 묻는다.
+- 테스트: `npm test`
 
 ---
 
