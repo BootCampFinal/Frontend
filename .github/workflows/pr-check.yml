@@ -2,7 +2,7 @@
 name: pr-check
 on:
   pull_request:
-    branches: [main]
+    branches: [main, develop]
     types: [opened, edited, synchronize, reopened]
 permissions:
   contents: read
@@ -19,6 +19,7 @@ jobs:
           fetch-depth: 0
       - name: PR 규칙 검사
         env:
+          BASE_REF: ${{ github.base_ref }}
           HEAD_REF: ${{ github.head_ref }}
           TITLE: ${{ github.event.pull_request.title }}
           BODY: ${{ github.event.pull_request.body }}
