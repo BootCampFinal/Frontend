@@ -45,10 +45,10 @@ def check_text(base, branch, title, body):
         errors.append(f"브랜치 이름은 feature/이슈번호-짧은-이름 모양이어야 합니다. "
                       f"feature, fix, docs, chore를 쓸 수 있습니다. 지금: {branch}")
     if not release and not ISSUE.search(body):
-        errors.append("PR 본문의 「관련 이슈」에 Docs 이슈 번호나 링크를 적어 주세요.")
+        errors.append("PR 본문의 「관련 이슈」에 이 레포의 이슈 번호나 링크를 적어 주세요.")
     if CLOSING.search(title) or CLOSING.search(body):
         errors.append("Closes, Fixes, Resolves를 쓰지 않습니다. "
-                      "화면에서 완료 조건을 확인한 뒤 이슈를 직접 닫습니다.")
+                      "완료 조건을 확인한 뒤 이슈를 직접 닫습니다.")
     return errors
 
 
