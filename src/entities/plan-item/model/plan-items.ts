@@ -38,6 +38,17 @@ export function isMoved(items: PlanItem[], itemId: number, spot: Spot) {
   return item.dayNumber !== spot.dayNumber || orderIn(items) !== orderIn(moveItem(items, itemId, spot));
 }
 
+/**
+ * 정말로 놓일 자리. 골라 보는 중에는 `visible`만 보고 자리를 재서 숨은 항목을 건너뛴다.
+ * 보이는 순서가 그대로면 제자리에 둔다.
+ */
+export function landing(items: PlanItem[], visible: PlanItem[], itemId: number, { dayNumber, beforeItemId }: Spot): Spot {
+  const day = itemsOn(items, dayNumber);
+  const index = day.findIndex(({ id }) => id === itemId);
+  if (index < 0 || isMoved(visible, itemId, { dayNumber, beforeItemId })) return { dayNumber, beforeItemId };
+  return { dayNumber, beforeItemId: day[index + 1]?.id ?? null };
+}
+
 /** 키보드로 한 칸 위(-1)나 아래(1)로 옮길 자리. 그날의 끝이면 `days`에서 옆 날로 넘어가고, 갈 곳이 없으면 없다. */
 export function nextSpot(items: PlanItem[], days: Day[], itemId: number, step: -1 | 1): Spot | undefined {
   const item = items.find(({ id }) => id === itemId);

@@ -9,7 +9,7 @@ import { Slot } from "./drop-zones";
 export type KeyMove = {
   /** 들고 있는 항목 */
   itemId?: number;
-  onLift: (itemId: number) => void;
+  onLift: (item: PlanItem) => void;
   onStep: (step: -1 | 1) => void;
   onPut: () => void;
   onQuit: () => void;
@@ -158,7 +158,7 @@ function ItemRow({ item, order, color, name, tag, chosen, hidden, editable, keyM
               aria-label={`${name} 옮기기`}
               aria-pressed={moving}
               // 스페이스와 엔터로 누른 것만 받는다. 마우스와 손가락은 끌어서 옮긴다
-              onClick={({ detail }) => detail === 0 && (moving ? keyMove.onPut() : keyMove.onLift(id))}
+              onClick={({ detail }) => detail === 0 && (moving ? keyMove.onPut() : keyMove.onLift(item))}
               onKeyDown={onKeyDown}
               onBlur={() => moving && keyMove.onLeave()}
               className={`${GRIP} -mr-2.5 w-[34px] rounded-l-xl ${moving ? "outline-none" : "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-navy"}`}

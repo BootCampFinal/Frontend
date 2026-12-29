@@ -4,7 +4,11 @@ import type { RoomState } from "@/entities/room";
 import { accept, calls, refuse, sentBody, server } from "@/shared/lib/fake-server";
 import { OpenRoom } from "./open-room";
 
-vi.mock("@/widgets/room-map", () => ({ RoomMap: () => null }));
+vi.mock("@/widgets/room-map", () => ({
+  RoomMap: ({ onFilter }: { onFilter: (filter: object) => void }) => (
+    <button onClick={() => onFilter({ day: "all", tagId: 21 })}>명소만 보기</button>
+  ),
+}));
 
 /** 테스트 화면에는 자리가 없어서 정해 준다. 일정은 x가 300에서 700, 한 줄은 100이고 날 이름도 한 줄이다. */
 const ROW = 100;
@@ -81,6 +85,19 @@ test("담지 못하면 빠지고, 다시 하기를 누르면 같은 자리에 �
   fireEvent.click(screen.getByRole("button", { name: "다시 하기" }));
   expect(names("1일차")).toEqual(["1쇠소깍", "2일출봉", "3식당"]);
   await waitFor(() => expect(sentBody()).toEqual({ placeId: 3, dayNumber: 1, beforeItemId: 41 }));
+});
+
+test("태그로 골라 볼 때 제자리에 놓으면 숨은 카드와의 순서도 그대로다", () => {
+  const tags = [{ id: 21, name: "명소", code: "SIGHT" }, { id: 22, name: "음식점", code: "FOOD" }];
+  const places = [place(1, "일출봉"), { ...place(2, "식당"), tagId: 22 }, place(3, "쇠소깍")];
+  render(view({ tags, places, planItems: [item(41, 1, 1, 0), item(42, 2, 1, 1), item(43, 3, 1, 2)] }));
+  fireEvent.click(screen.getByRole("button", { name: "명소만 보기" }));
+  expect(names("1일차")).toEqual(["1일출봉명소", "3쇠소깍명소"]);
+  carry(planned(41), row(1));
+  expect(names("1일차")).toEqual(["여기에 놓으면 1번이 돼요", "3쇠소깍명소"]);
+  release();
+  expect(names("1일차")).toEqual(["1일출봉명소", "3쇠소깍명소"]);
+  expect(calls()).toEqual([]);
 });
 
 test("비어 있는 날과 끄는 동안만 보이는 날짜 미정 칸에도 놓을 수 있다", async () => {

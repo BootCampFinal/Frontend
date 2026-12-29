@@ -9,6 +9,7 @@ import {
   dayName,
   isMoved,
   itemsOn,
+  landing,
   moveItem,
   nextSpot,
   SHOW_ALL,
@@ -64,7 +65,7 @@ export function DayPlan(props: Props) {
   const [editing, setEditing] = useState<{ item: PlanItem; name: string }>(); // 시각과 메모를 적는 항목. 열 때의 것
   const [editStatus, setEditStatus] = useState<SaveStatus>("idle");
   const [drag, setDrag] = useState<{ card: DragCard; aim?: Aim }>(); // 마우스나 손가락으로 끌고 있는 카드
-  const [lift, setLift] = useState<{ itemId: number; spot?: Spot }>(); // 키보드로 옮기고 있는 항목
+  const [lift, setLift] = useState<{ itemId: number; from: Day; spot?: Spot }>(); // 키보드로 옮기고 있는 항목. from은 들 때의 날
   const [inOrder] = useState(createQueue); // 옮기고 빼는 것을 누른 차례대로 저장한다
   const removed = useRef(new Set<number>());
   const { items: moved, moving, move } = useMovePlanItem({ roomId, items: props.items, version, inOrder, onChanged });
@@ -119,12 +120,12 @@ export function DayPlan(props: Props) {
       setDrag(undefined);
       const aim = aimOf(event);
       const id = drag?.card.item?.id;
-      if (editable && aim && id) saveIfMoved(id, aim);
+      if (editable && aim && id) saveIfMoved(id, land(id, aim));
     },
   });
 
-  function saveIfMoved(itemId: number, { dayNumber, beforeItemId }: Spot) {
-    if (isMoved(items, itemId, { dayNumber, beforeItemId })) save(itemId, { dayNumber, beforeItemId });
+  function saveIfMoved(itemId: number, spot: Spot) {
+    if (isMoved(items, itemId, spot)) save(itemId, spot);
   }
 
   /** 다른 날로 가면 카드를 새로 그리므로 초점을 다시 준다. */
@@ -168,7 +169,14 @@ export function DayPlan(props: Props) {
   }
 
   const nameOf = (item: PlanItem) => places.find(({ id }) => id === item.placeId)?.name ?? "";
-  const lifted = editable ? lift && items.find(({ id }) => id === lift.itemId) : undefined; // 그사이 지워지면 옮기기도 끝난다
+  const tag = tags.find(({ id }) => id === filter.tagId);
+  const isShown = ({ placeId }: PlanItem) => !tag || places.some(({ id, tagId }) => id === placeId && tagId === tag.id);
+  const visible = items.filter((item) => item.id > 0 && isShown(item));
+  const land = (itemId: number, spot: Spot) => landing(items, visible, itemId, spot);
+
+  // 그사이 다른 일행이 지우거나 다른 날로 옮기면 옮기기도 끝난다
+  const lifted = editable ? lift && visible.find(({ id, dayNumber }) => id === lift.itemId && dayNumber === lift.from) : undefined;
+  if (lift && !lifted) setLift(undefined);
   const shown = lifted && lift?.spot ? moveItem(items, lifted.id, lift.spot) : items;
   const isLifted = lifted !== undefined;
   useEffect(() => {
@@ -177,8 +185,6 @@ export function DayPlan(props: Props) {
     return () => onToast(undefined);
   }, [isLifted, onToast]);
 
-  const tag = tags.find(({ id }) => id === filter.tagId);
-  const isShown = ({ placeId }: PlanItem) => !tag || places.some(({ id, tagId }) => id === placeId && tagId === tag.id);
   const matching = (day: Day) => itemsOn(shown, day).filter(isShown);
   const undecided = filter.day === "all" || filter.day === null ? matching(null) : [];
   const days = dates.map((_, index) => index + 1).filter((day) => filter.day === "all" || filter.day === day);
@@ -192,11 +198,13 @@ export function DayPlan(props: Props) {
 
   const keyMove = {
     itemId: lifted?.id,
-    onLift: (itemId: number) => setLift({ itemId }),
+    onLift: ({ id, dayNumber }: PlanItem) => setLift({ itemId: id, from: dayNumber }),
     onStep: (step: -1 | 1) => {
-      const stops = filter.day === "all" ? [null, ...shownDays] : [filter.day];
+      // 들고 나와서 비게 된 날로도 돌아갈 수 있게, 들기 전에 보이던 날로 센다
+      const seenDays = days.filter((day) => !tag || visible.some(({ dayNumber }) => dayNumber === day));
+      const stops = filter.day === "all" ? [null, ...seenDays] : [filter.day];
       const spot = nextSpot(shown.filter((item) => item.id > 0 && isShown(item)), stops, lift!.itemId, step);
-      if (spot) keepFocus(lift!.itemId, () => setLift({ itemId: lift!.itemId, spot }));
+      if (spot) keepFocus(lift!.itemId, () => setLift({ ...lift!, spot: land(lift!.itemId, spot) }));
     },
     onPut: () => {
       setLift(undefined);
@@ -205,9 +213,10 @@ export function DayPlan(props: Props) {
     onQuit: () => keepFocus(lift!.itemId, () => setLift(undefined)),
     onLeave: () => setLift(undefined),
   };
+  const draggedId = drag?.card.item?.id;
   const slotOn = (day: Day) =>
     drag?.aim && !drag.aim.atBottom && drag.aim.dayNumber === day
-      ? { beforeItemId: drag.aim.beforeItemId, draggedId: drag.card.item?.id }
+      ? { beforeItemId: (draggedId ? land(draggedId, drag.aim) : drag.aim).beforeItemId, draggedId }
       : undefined;
 
   const shared = {
