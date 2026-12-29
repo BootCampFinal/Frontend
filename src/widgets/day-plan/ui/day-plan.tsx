@@ -40,9 +40,9 @@ export function DayPlan({ roomId, version, dates, items: saved, places, tags, da
   /** `done`은 저장한 뒤에 띄울 알림이다. */
   async function save(itemId: number, spot: Spot, done?: string) {
     onToast(undefined);
-    if (await move(itemId, spot)) {
-      if (done) onToast({ text: done });
-    } else {
+    const result = await move(itemId, spot);
+    if (result === "saved" && done) onToast({ text: done });
+    if (result === "failed") {
       onToast({ text: "저장하지 못해서 순서를 제자리로 돌렸어요", onRetry: () => save(itemId, spot, done) });
     }
   }

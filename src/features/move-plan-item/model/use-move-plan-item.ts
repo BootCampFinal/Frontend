@@ -14,21 +14,26 @@ type Options = { roomId: number; items: PlanItem[]; version: number; onChanged: 
 export function useMovePlanItem({ roomId, items, version, onChanged }: Options) {
   const [moves, setMoves] = useState<Move[]>([]);
   const last = useRef<Promise<unknown>>(Promise.resolve());
+  const newest = useRef(new Map<number, symbol>()); // 항목마다 마지막으로 옮긴 것
   // 저장한 것이 회의실 상태에 들어올 때까지만 겹쳐 그린다. 화면의 버전을 올리지는 않는다 (08 0.1)
   const isWaiting = ({ savedAt }: Move) => savedAt === undefined || savedAt > version;
 
-  /** 저장했으면 true를 돌려준다. 빨리 여러 번 눌러도 누른 차례대로 하나씩 저장한다. */
-  function move(itemId: number, spot: Spot) {
+  /**
+   * 빨리 여러 번 눌러도 누른 차례대로 하나씩 저장한다.
+   * 실패했어도 그 뒤에 같은 항목을 또 옮겼으면 replaced다. 다시 하면 나중에 옮긴 자리가 틀어지므로 알리지 않는다.
+   */
+  function move(itemId: number, spot: Spot): Promise<"saved" | "failed" | "replaced"> {
     const key = Symbol();
+    newest.current.set(itemId, key);
     setMoves((list) => [...list.filter(isWaiting), { key, itemId, spot }]);
     const saving = last.current.then(async () => {
       try {
         const { version: savedAt } = await movePlanItem(roomId, itemId, spot);
         setMoves((list) => list.map((each) => (each.key === key ? { ...each, savedAt } : each)));
-        return true;
+        return "saved";
       } catch {
         setMoves((list) => list.filter((each) => each.key !== key));
-        return false;
+        return newest.current.get(itemId) === key ? "failed" : "replaced";
       } finally {
         onChanged(); // 실패했을 때도 받는다. 그사이 지워졌거나 권한이 바뀌었을 수 있다
       }

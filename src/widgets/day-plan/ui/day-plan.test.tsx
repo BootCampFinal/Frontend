@@ -157,6 +157,52 @@ test("빨리 여러 번 옮겨도 앞의 저장이 끝난 뒤에 다음 것을 �
   expect(sentBody()).toEqual({ dayNumber: 1, beforeItemId: null });
 });
 
+/** 1일차의 부산역을 저장이 끝나기 전에 두 번 아래로 옮긴다. */
+async function moveDownTwice() {
+  render(<Screen />);
+  const { promise, resolve } = Promise.withResolvers<Response>();
+  server.mockReturnValueOnce(promise);
+  await openMenu("부산역");
+  await press("아래로 옮기기");
+  await openMenu("부산역");
+  await press("아래로 옮기기");
+  return () =>
+    act(async () => resolve(Response.json({ success: false, data: null, error: { code: "INTERNAL_ERROR" } }, { status: 500 })));
+}
+
+test("앞의 저장만 실패하고 같은 것을 또 옮겼으면 「다시 하기」가 뜨지 않는다", async () => {
+  const failFirst = await moveDownTwice();
+  accept({ id: 1, version: 2, skippedFields: [] });
+  await failFirst();
+  await waitFor(() => expect(onChanged).toHaveBeenCalledTimes(2));
+  expect(names("1일차")).toEqual(["1감천문화마을", "2흰여울문화마을", "3부산역"]);
+  expect(screen.getByRole("status")).toBeEmptyDOMElement();
+});
+
+test("둘 다 실패하면 마지막에 놓으려던 자리로 다시 옮긴다", async () => {
+  const failFirst = await moveDownTwice();
+  refuse(500, "INTERNAL_ERROR");
+  await failFirst();
+  accept({ id: 1, version: 2, skippedFields: [] });
+  await userEvent.click(await screen.findByRole("button", { name: "다시 하기" }));
+  expect(names("1일차")).toEqual(["1감천문화마을", "2흰여울문화마을", "3부산역"]);
+  await waitFor(() => expect(calls()).toHaveLength(3));
+  expect(sentBody()).toEqual({ dayNumber: 1, beforeItemId: null });
+});
+
+test("앞의 저장이 실패한 사이 다른 것을 옮겼으면 실패를 알린다", async () => {
+  render(<Screen />);
+  const { promise, resolve } = Promise.withResolvers<Response>();
+  server.mockReturnValueOnce(promise);
+  accept({ id: 3, version: 2, skippedFields: [] });
+  await openMenu("부산역");
+  await press("아래로 옮기기");
+  await openMenu("흰여울문화마을");
+  await press("위로 옮기기");
+  await act(async () => resolve(Response.json({ success: false, data: null, error: { code: "INTERNAL_ERROR" } }, { status: 500 })));
+  expect(await screen.findByRole("button", { name: "다시 하기" })).toBeInTheDocument();
+});
+
 test("고르는 사이 다른 일행이 지우면 창이 닫힌다", async () => {
   const { rerender } = render(<Screen />);
   await openMenu("부산역");
