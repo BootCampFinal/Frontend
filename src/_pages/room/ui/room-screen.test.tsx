@@ -104,6 +104,37 @@ test.each([
   expect(screen.getByRole("banner").textContent?.includes("보기만 할 수 있어요")).toBe(shown);
 });
 
+const basic = { id: 11, name: "기본 폴더", isDefault: true };
+const place = {
+  id: 31, folderId: 11, tagId: 21, name: "협재해수욕장", address: null, latitude: 33.4, longitude: 126.2,
+  description: null, source: "TOUR_API", publicPlaceId: 9001, createdByNickname: "영희",
+};
+
+test("장소를 찾아 담고 돌아오면 후보지에 나타난다", async () => {
+  await open({ folders: [basic] });
+  const found = { publicPlaceId: 9001, name: "협재해수욕장", address: null, latitude: 33.4, longitude: 126.2, alreadyAdded: false };
+  answer({
+    [`GET /api/rooms/7/place-search?q=${encodeURIComponent("협재")}&page=1`]: { items: [found], hasNext: false },
+    "POST /api/rooms/7/places": { id: 31, version: 2 },
+    "GET /api/rooms/7/state?since=1": state({ folders: [basic], tags: [{ id: 21, name: "명소", code: "SIGHT" }], places: [place] }),
+  });
+  await userEvent.click(screen.getByRole("button", { name: "장소 검색" }));
+  const panel = screen.getByRole("region", { name: "장소 찾기" });
+  await userEvent.type(within(panel).getByRole("textbox", { name: "장소 이름" }), "협재");
+  await userEvent.click(await within(panel).findByRole("button", { name: "협재해수욕장 담기" }));
+  await within(panel).findByRole("button", { name: "협재해수욕장 담은 곳" });
+  await userEvent.click(within(panel).getByRole("button", { name: "후보지로 돌아가기" }));
+  expect(await within(screen.getByRole("region", { name: "후보지" })).findByRole("listitem")).toHaveTextContent("협재해수욕장명소");
+  expect(screen.getByRole("button", { name: "장소 검색" })).toHaveFocus();
+});
+
+test("보기만 하는 사람에게는 장소 검색과 폴더 만들기가 보이지 않는다", async () => {
+  await open({ myMemberId: 3, folders: [basic], places: [place] });
+  expect(screen.getByText("협재해수욕장")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "장소 검색" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "새 폴더 만들기" })).not.toBeInTheDocument();
+});
+
 const invite = { code: "Xk3v9Qp2", expired: false, linkRole: "VIEWER" };
 
 test("초대하기를 누르면 초대 창이 열리고, 그사이 들어온 일행도 보인다", async () => {
