@@ -3,8 +3,8 @@
 import Image from "next/image";
 import { useEffect } from "react";
 
-/** `onRetry`가 있으면 실패를 알리는 것이고 「다시 하기」 버튼이 붙는다. */
-export type ToastContent = { text: string; onRetry?: () => void };
+/** `onRetry`가 있으면 실패를 알리는 것이고 「다시 하기」 버튼이 붙는다. `icon`은 성공을 알릴 때 글 앞에 붙는 그림이다. */
+export type ToastContent = { text: string; icon?: "minus-white"; onRetry?: () => void };
 
 type Props = { toast?: ToastContent; onToast: (toast?: ToastContent) => void };
 
@@ -33,7 +33,12 @@ export function Toast({ toast, onToast }: Props) {
         </div>
       )}
       {toast && !toast.onRetry && (
-        <p className="min-w-0 rounded-xl bg-navy px-5 py-3.5 text-label font-bold break-words break-keep text-white shadow-dialog">{toast.text}</p>
+        <div
+          className={`flex min-w-0 items-center gap-3 bg-navy py-3.5 text-white shadow-dialog ${toast.icon ? "min-h-[52px] rounded-[14px] px-[18px]" : "rounded-xl px-5"}`}
+        >
+          {toast.icon && <Image src={`/images/icons/${toast.icon}.svg`} alt="" width={18} height={18} />}
+          <p className="min-w-0 text-label font-bold break-words break-keep">{toast.text}</p>
+        </div>
       )}
     </div>
   );

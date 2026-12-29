@@ -3,8 +3,8 @@ import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { canEdit, type RoomState } from "@/entities/room";
 import type { FoundPlace } from "@/features/search-place";
-import { firstDay, tripDates, tripText } from "@/shared/lib";
-import { PrimaryButton, Toast, type ToastContent } from "@/shared/ui";
+import { firstDay, tripDates, tripText, type SaveStatus } from "@/shared/lib";
+import { PrimaryButton, SaveSign, Toast, type ToastContent } from "@/shared/ui";
 import { DayPlan } from "@/widgets/day-plan";
 import { PlaceList, PlaceSearch } from "@/widgets/place-folders";
 import { RoomMap } from "@/widgets/room-map";
@@ -26,6 +26,7 @@ export function OpenRoom({ state, justCreated, onReload }: Props) {
   const [found, setFound] = useState<FoundPlace[]>([]);
   const [picked, setPicked] = useState<number>();
   const [toast, setToast] = useState<ToastContent>();
+  const [saveStatus, setSaveStatus] = useState<SaveStatus>("idle");
   const dates = tripDates(room);
   // 다른 사람이 기간을 줄여 고른 날이 없어지면 마지막 날을 고른다
   const day = Math.min(picked ?? firstDay(dates), dates.length);
@@ -63,6 +64,14 @@ export function OpenRoom({ state, justCreated, onReload }: Props) {
           <h1 className="truncate text-card font-bold lg:text-panel">{room.name}</h1>
           <p className="truncate text-tag text-ink-soft lg:text-caption">{tripText(room)}</p>
         </div>
+        {editable && (
+          // 좁은 화면에서는 자리가 모자라 저장됐을 때는 숨긴다
+          <div
+            className={`ml-2 flex h-[30px] shrink-0 items-center rounded-lg px-2.5 lg:ml-0 ${saveStatus === "failed" ? "bg-danger-soft" : "bg-tile"} ${saveStatus === "saving" || saveStatus === "failed" ? "" : "max-lg:hidden"}`}
+          >
+            <SaveSign status={saveStatus === "idle" ? "saved" : saveStatus} textClass="max-sm:sr-only" />
+          </div>
+        )}
         {!editable && (
           <p className="ml-2 flex h-[30px] shrink-0 items-center gap-1.5 rounded-lg bg-tile px-2.5 text-caption font-bold text-ink-soft lg:ml-0">
             <Image src="/images/icons/eye.svg" alt="" width={15} height={15} />
@@ -146,6 +155,7 @@ export function OpenRoom({ state, justCreated, onReload }: Props) {
             editable={editable}
             onPickDay={setPicked}
             onToast={setToast}
+            onSaveStatus={setSaveStatus}
             onChanged={onReload}
           />
         </section>
