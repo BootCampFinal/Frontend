@@ -1,0 +1,121 @@
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { accept, calls, refuse, server } from "@/shared/lib/fake-server";
+import { RoomScreen } from "./room-screen";
+
+const scrollIntoView = vi.fn();
+
+beforeEach(() => {
+  vi.useFakeTimers({ now: new Date(2027, 0, 5), toFake: ["Date"] });
+  server.mockReset();
+  scrollIntoView.mockReset();
+  vi.stubGlobal("fetch", server);
+  Element.prototype.scrollIntoView = scrollIntoView; // jsdom에는 없다
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+const trip = { startDate: "2027-02-06", endDate: "2027-02-08" };
+const members = [
+  { id: 1, nickname: "영희", role: "OWNER", status: "ACTIVE" },
+  { id: 2, nickname: "철수", role: "EDITOR", status: "ACTIVE" },
+  { id: 3, nickname: "민수", role: "VIEWER", status: "ACTIVE" },
+];
+const item = (id: number, dayNumber: number | null) => ({
+  id, dayNumber, placeId: 31, position: 0, startTime: null, memo: null, createdByNickname: "영희",
+});
+
+function open({ period = trip, ...changed }: Record<string, unknown> & { period?: object } = {}) {
+  accept({
+    changed: true, version: 1, onlineMemberIds: [], myMemberId: 1, members, editRequests: [], folders: [], tags: [],
+    places: [], planItems: [],
+    room: { id: 7, name: "부산 2박", description: null, country: "KR", linkRole: "VIEWER", ...period },
+    ...changed,
+  });
+  render(<RoomScreen roomId={7} />);
+  return screen.findByRole("heading", { level: 1 });
+}
+const chosenDay = () =>
+  within(screen.getByRole("region", { name: "일정" })).getByRole("button", { pressed: true }).textContent;
+const undecided = () => screen.queryByRole("region", { name: "날짜 미정" });
+
+test("회의실을 열면 이름과 기간, 날짜 칸이 보인다", async () => {
+  const name = await open();
+  expect(name).toHaveTextContent("부산 2박");
+  expect(calls()).toEqual(["GET /api/rooms/7/state"]);
+  expect(screen.getByText("2월 6일 토 – 8일 월 · 2박 3일")).toBeInTheDocument();
+  expect(screen.getAllByRole("button", { name: /일차/ }).map((day) => day.textContent)).toEqual([
+    "1일차 2월 6일 토",
+    "2일차 2월 7일 일",
+    "3일차 2월 8일 월",
+  ]);
+  expect(undecided()).not.toBeInTheDocument();
+});
+
+test("t07 기간을 정하지 않은 회의실은 날짜 미정 칸만 보인다", async () => {
+  await open({ period: { startDate: null, endDate: null } });
+  expect(undecided()).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /일차/ })).not.toBeInTheDocument();
+});
+
+test("기간을 정했어도 날짜 미정에 담은 곳이 있으면 그 칸이 보인다", async () => {
+  await open({ planItems: [item(1, null), item(2, 2), item(3, 2)] });
+  expect(undecided()).toHaveTextContent("1곳을 담았어요");
+  expect(screen.getByRole("region", { name: "2일차" })).toHaveTextContent("2곳을 담았어요");
+});
+
+test("여행 전에는 첫째 날이 골라져 있고, 다른 날을 고를 수 있다", async () => {
+  await open();
+  expect(chosenDay()).toContain("1일차");
+  expect(scrollIntoView).not.toHaveBeenCalled();
+  await userEvent.click(screen.getByRole("button", { name: /3일차/ }));
+  expect(chosenDay()).toContain("3일차");
+});
+
+test.each([
+  [new Date(2027, 1, 7, 0, 5), "2일차"],
+  [new Date(2027, 1, 8, 23, 55), "3일차"],
+])("여행 중이면 오늘이 골라져 있고 그 날부터 보인다: %s", async (now, expected) => {
+  vi.setSystemTime(now);
+  await open();
+  expect(chosenDay()).toContain(expected);
+  expect(scrollIntoView).toHaveBeenCalledOnce();
+});
+
+test("여행이 끝났으면 첫째 날이 골라져 있다", async () => {
+  vi.setSystemTime(new Date(2027, 1, 9));
+  await open();
+  expect(chosenDay()).toContain("1일차");
+});
+
+test.each([
+  [1, false],
+  [2, false],
+  [3, true],
+  [99, true],
+])("보기만 하는 사람에게만 알린다: 일행 %i", async (myMemberId, shown) => {
+  await open({ myMemberId });
+  expect(screen.queryByText("보기만 할 수 있어요") !== null).toBe(shown);
+});
+
+test.each([
+  [404, "NOT_FOUND"],
+  [400, "INVALID_INPUT"],
+])("없거나 일행이 아닌 회의실이면 안내 화면이 나온다: %i", async (status, code) => {
+  refuse(status, code);
+  render(<RoomScreen roomId={7} />);
+  expect(screen.getByRole("status")).toHaveTextContent("불러오는 중");
+  expect(await screen.findByRole("alert")).toHaveTextContent("들어갈 수 없는 회의실입니다");
+  expect(screen.getByRole("link", { name: "내 회의실로 가기" })).toHaveAttribute("href", "/rooms");
+});
+
+test("불러오지 못하면 다시 불러올 수 있다", async () => {
+  refuse(500, "INTERNAL_ERROR");
+  render(<RoomScreen roomId={7} />);
+  expect(await screen.findByRole("alert")).toHaveTextContent("회의실을 불러오지 못했어요");
+  refuse(404, "NOT_FOUND");
+  await userEvent.click(screen.getByRole("button", { name: "다시 불러오기" }));
+  expect(await screen.findByText(/들어갈 수 없는 회의실입니다/)).toBeInTheDocument();
+});
