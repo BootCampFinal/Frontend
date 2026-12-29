@@ -1,7 +1,8 @@
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { accept, calls, refuse, server } from "@/shared/lib/fake-server";
+import { FakeSocket, socket } from "@/shared/lib/fake-socket";
 import { RoomScreen } from "./room-screen";
 
 const scrollIntoView = vi.fn();
@@ -11,6 +12,7 @@ beforeEach(() => {
   server.mockReset();
   scrollIntoView.mockReset();
   vi.stubGlobal("fetch", server);
+  vi.stubGlobal("WebSocket", FakeSocket);
   Element.prototype.scrollIntoView = scrollIntoView; // jsdom에는 없다
 });
 afterEach(() => {
@@ -118,4 +120,19 @@ test("불러오지 못하면 다시 불러올 수 있다", async () => {
   refuse(404, "NOT_FOUND");
   await userEvent.click(screen.getByRole("button", { name: "다시 불러오기" }));
   expect(await screen.findByText(/들어갈 수 없는 회의실입니다/)).toBeInTheDocument();
+});
+
+test("다른 사람이 바꾸거나 들어오면 새로 고치지 않아도 보이고, 고른 날은 그대로다", async () => {
+  await open({ onlineMemberIds: [1] });
+  await userEvent.click(screen.getByRole("button", { name: /3일차/ }));
+  accept({
+    changed: true, version: 2, onlineMemberIds: [1, 2], myMemberId: 1, members, editRequests: [], folders: [], tags: [],
+    places: [], planItems: [item(1, 2)],
+    room: { id: 7, name: "부산 겨울 여행", description: null, country: "KR", linkRole: "VIEWER", ...trip },
+  });
+  act(() => socket().send(2, [1, 2]));
+  expect(await screen.findByText("부산 겨울 여행")).toBeInTheDocument();
+  expect(screen.getByRole("region", { name: "2일차" })).toHaveTextContent("1곳을 담았어요");
+  expect(screen.getByRole("region", { name: "지금 보는 사람" })).toHaveTextContent("2명 보는 중");
+  expect(chosenDay()).toContain("3일차");
 });

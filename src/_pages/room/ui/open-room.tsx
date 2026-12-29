@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { canEdit, type RoomState } from "@/entities/room";
 import { firstDay, tripDates, tripText } from "@/shared/lib";
+import { OnlineMembers } from "@/widgets/room-members";
 import { DayList } from "./day-list";
 
 type View = "map" | "plan" | "places";
@@ -40,6 +41,9 @@ export function OpenRoom({ state }: { state: RoomState }) {
             보기만 할 수 있어요
           </p>
         )}
+        <div className="ml-auto pl-2">
+          <OnlineMembers {...state} />
+        </div>
       </header>
 
       <div className="border-b border-line px-4 pt-1 pb-2 lg:hidden">
