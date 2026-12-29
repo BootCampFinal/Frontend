@@ -230,6 +230,17 @@ test("핀을 누르면 이름과 주소, 설명, 담은 날이 나오고, 닫으
   expect(screen.getByRole("button", { name: /^장소1, / })).toHaveFocus();
 });
 
+test("시작 시각은 하루에만 담은 곳에 보인다", async () => {
+  const at = (placeId: number, day: number, startTime: string) => ({ ...item(placeId, day), startTime });
+  await openPage({ planItems: [at(1, 1, "17:30"), at(2, 1, "09:00"), at(2, 2, "10:00"), item(3, 2)] });
+  await press(/^장소1, /);
+  expect(within(card("장소1")!).getByText("17:30")).toBeInTheDocument();
+  await press(/^장소2, /);
+  expect(card("장소2")).not.toHaveTextContent(/\d\d:\d\d/);
+  await press(/^장소3, /);
+  expect(card("장소3")).not.toHaveTextContent(/\d\d:\d\d/);
+});
+
 test("Esc나 지도의 빈 곳을 누르면 카드가 닫히고, 다른 핀을 누르면 바뀐다", async () => {
   await openPage();
   await press(/^장소1, /);

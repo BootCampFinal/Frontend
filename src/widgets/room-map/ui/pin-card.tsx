@@ -30,6 +30,8 @@ export function PinCard(props: Props) {
   const card = useRef<HTMLElement>(null);
   const [adding, setAdding] = useState(false);
   const { latitude, longitude } = place;
+  // 여러 날에 담았으면 어느 날의 시각인지 알 수 없어 보이지 않는다. 일정에서 본다
+  const time = stops.length === 1 && planItems.find(({ placeId, dayNumber }) => placeId === place.id && dayNumber === stops[0].day)?.startTime;
 
   useLayoutEffect(() => {
     const element = card.current!;
@@ -86,6 +88,12 @@ export function PinCard(props: Props) {
             </p>
           ))}
           {tag && <TagBadge tag={tag} />}
+          {time && (
+            <p className="flex shrink-0 items-center gap-[3px] text-label text-ink-soft lg:text-caption">
+              <Image src="/images/icons/clock-small.svg" alt="" width={14} height={14} className="lg:size-[13px]" />
+              {time}
+            </p>
+          )}
         </div>
         {place.description && (
           <p className="mt-[13px] max-h-32 overflow-y-auto text-body wrap-anywhere whitespace-pre-line lg:mt-2.5 lg:text-label">
