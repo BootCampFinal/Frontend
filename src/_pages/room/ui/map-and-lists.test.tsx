@@ -8,7 +8,7 @@ import { OpenRoom } from "./open-room";
 
 /** 지도 대신 쓰는 단추들. 지도는 room-map의 테스트에서 본다. */
 vi.mock("@/widgets/room-map", () => ({
-  RoomMap: ({ filter, onFilter, onChoose, onShowInList }: ComponentProps<typeof RoomMap>) => (
+  RoomMap: ({ filter, onFilter, onChoose, onShowInList, pinning, onPinned, onStopPin }: ComponentProps<typeof RoomMap>) => (
     <>
       <button onClick={() => onFilter({ ...filter, day: 2 })}>둘째 날만</button>
       <button onClick={() => onFilter({ ...filter, day: null })}>후보지만</button>
@@ -18,6 +18,12 @@ vi.mock("@/widgets/room-map", () => ({
         <button key={id} onClick={() => onChoose(id)}>{`핀 ${id}`}</button>
       ))}
       <button onClick={onShowInList}>목록에서</button>
+      {pinning && (
+        <>
+          <button onClick={() => onPinned("빵집")}>넣음</button>
+          <button onClick={onStopPin}>그만</button>
+        </>
+      )}
     </>
   ),
 }));
@@ -135,4 +141,33 @@ test("고른 날이 없어지면 모두 보여 준다", async () => {
   rerender(<OpenRoom state={{ ...state, room: { ...state.room, endDate: "2027-02-06" } }} justCreated={false} onReload={vi.fn()} />);
   expect(days()).toEqual(["1일차"]);
   expect(plan()).not.toHaveTextContent("보고 있어요");
+});
+
+test("직접 핀을 찍으러 가면 지도 칸으로 바꾸고 조건을 푼다. 그만두면 그 버튼으로 돌아온다", async () => {
+  open();
+  await press("둘째 날만");
+  await press("직접 핀 찍기");
+  expect(within(screen.getByRole("group", { name: "보기 고르기" })).getByRole("button", { pressed: true })).toHaveTextContent("지도");
+  expect(candidates()).toHaveLength(3);
+  await press("그만");
+  expect(screen.getByRole("button", { name: "직접 핀 찍기", pressed: false })).toHaveFocus();
+});
+
+test("찍은 곳을 넣으면 알리고, 그사이 고른 조건을 푼다", async () => {
+  open();
+  await press("직접 핀 찍기");
+  await press("음식점만");
+  await press("넣음");
+  expect(screen.getByText("빵집 · 후보지에 넣었어요")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "넣음" })).not.toBeInTheDocument();
+  expect(candidates()).toHaveLength(3);
+});
+
+test("찍는 동안 보기만 하게 되면 찍기를 멈춘다", async () => {
+  const { rerender } = open();
+  await press("직접 핀 찍기");
+  const members = [{ ...state.members[0], role: "VIEWER" }] as RoomState["members"];
+  rerender(<OpenRoom state={{ ...state, members }} justCreated={false} onReload={vi.fn()} />);
+  expect(screen.queryByRole("button", { name: "그만" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "직접 핀 찍기" })).not.toBeInTheDocument();
 });

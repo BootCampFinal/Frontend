@@ -1,8 +1,10 @@
-import type { KakaoMaps } from "../api/load-kakao-maps";
+import type { KakaoMaps, LatLng } from "../api/load-kakao-maps";
 import type { Point } from "./map-focus";
 
 /** 한 곳만 보일 때 너무 가까이 가지 않게 한다. 숫자가 클수록 멀다. */
 const CLOSEST = 5;
+
+const toPoint = (at: LatLng): Point => ({ latitude: at.getLat(), longitude: at.getLng() });
 
 export type OpenMap = ReturnType<typeof openMap>;
 
@@ -40,6 +42,14 @@ export function openMap(maps: KakaoMaps, box: HTMLElement) {
     /** 지도 칸의 왼쪽 위에서 잰 자리 */
     pointOf: ({ latitude, longitude }: Point) =>
       map.getProjection().containerPointFromCoords(new maps.LatLng(latitude, longitude)),
+    /** 지도 칸의 왼쪽 위에서 잰 자리에 있는 좌표 */
+    pointAt: ({ x, y }: { x: number; y: number }) => toPoint(map.getProjection().coordsFromContainerPoint(new maps.Point(x, y))),
+    /** 지도를 누를 때마다 부른다. 지도를 끌어 옮긴 것은 누른 것이 아니다. 돌려준 함수를 부르면 그만둔다. */
+    onClick(listener: (at: Point) => void) {
+      const heard = (event: { latLng: LatLng }) => listener(toPoint(event.latLng));
+      maps.event.addListener(map, "click", heard);
+      return () => maps.event.removeListener(map, "click", heard);
+    },
     /** 지도가 움직일 때마다 부른다. 돌려준 함수를 부르면 그만둔다. */
     onMove(listener: () => void) {
       const types = ["bounds_changed", "idle"] as const;

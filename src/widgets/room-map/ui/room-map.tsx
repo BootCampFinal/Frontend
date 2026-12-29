@@ -14,6 +14,7 @@ import { MapFilters } from "./map-filters";
 import { MapPin } from "./map-pin";
 import { PinCard } from "./pin-card";
 import { PinOverlay } from "./pin-overlay";
+import { PinPlacer } from "./pin-placer";
 import { ZoomButtons } from "./zoom-buttons";
 
 type Props = {
@@ -30,21 +31,28 @@ type Props = {
   /** 핀을 누른 후보지 */
   chosen?: number;
   editable: boolean;
+  /** 직접 핀을 찍는 중이다. */
+  pinning: boolean;
   onFilter: (filter: PlanFilter) => void;
   /** 핀을 눌렀다. 카드를 닫으면 값이 없다. */
   onChoose: (placeId?: number) => void;
   onShowInList: () => void;
+  /** 찍은 곳을 후보지에 넣었다. */
+  onPinned: (name: string) => void;
+  onStopPin: () => void;
   onToast: (toast?: ToastContent) => void;
   onChanged: () => void;
 };
 
 /** 담은 곳과 검색 결과를 핀으로 보여 주는 지도. 감싸는 칸을 가득 채운다. */
-export function RoomMap({ tags, places, planItems, dates, day, found, filter, chosen, onFilter, onChoose, ...card }: Props) {
+export function RoomMap(props: Props) {
+  const { tags, places, planItems, dates, day, found, filter, chosen, pinning, onFilter, onChoose, onPinned, onStopPin, ...card } = props;
   const box = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<OpenMap>();
   const [failed, setFailed] = useState(false);
   const [first] = useState(() => new Set(places.map(({ id }) => id))); // 처음부터 있던 핀은 떨어지지 않는다
   const lastFilter = useRef(filter);
+  const lastPinning = useRef(pinning);
 
   useEffect(() => {
     let gone = false;
@@ -73,12 +81,16 @@ export function RoomMap({ tags, places, planItems, dates, day, found, filter, ch
   const focus = useEffectEvent(() => {
     const filtered = lastFilter.current !== filter;
     lastFilter.current = filter;
+    // 핀 찍기를 시작하고 끝낼 때 조건이 풀려도 보던 자리에 둔다
+    const toggled = lastPinning.current !== pinning;
+    lastPinning.current = pinning;
+    if (toggled) return;
     const shown = places.filter(isVisible);
     if (filtered && shown.length === 0) return;
     const ofDay = places.filter((place) => isShown({ ...filter, day }, place, planItems));
     map?.show(focusPoints(found, filtered ? [] : ofDay, shown, places));
   });
-  useEffect(() => focus(), [map, day, filter, found]);
+  useEffect(() => focus(), [map, day, filter, found, pinning]);
 
   const clearChosen = useEffectEvent(() => onChoose(undefined));
   useEffect(() => {
@@ -91,6 +103,7 @@ export function RoomMap({ tags, places, planItems, dates, day, found, filter, ch
   const pins = toRoomPins({ tags, places, planItems }, typeof filter.day === "number" ? filter.day : undefined);
   const added = new Set(places.map(({ publicPlaceId }) => publicPlaceId));
   const usedTags = tags.filter(({ id }) => id === filter.tagId || places.some(({ tagId }) => tagId === id));
+  const filters = { dayCount: dates.length, tags: usedTags, filter, onFilter };
   const chosenPlace = places.find((place) => place.id === chosen && isVisible(place)); // 그사이 지워지면 카드도 닫힌다
 
   function closeCard() {
@@ -117,7 +130,9 @@ export function RoomMap({ tags, places, planItems, dates, day, found, filter, ch
                   index={index}
                   isNew={!first.has(pin.placeId)}
                   title={pin.placeId === chosenPlace?.id ? chosenPlace.name : undefined}
-                  onPick={() => onChoose(pin.placeId)}
+                  onPick={() => {
+                    if (!pinning) onChoose(pin.placeId);
+                  }}
                 />
               </div>
             </PinOverlay>
@@ -133,7 +148,19 @@ export function RoomMap({ tags, places, planItems, dates, day, found, filter, ch
                 />
               </PinOverlay>
             ))}
-          <MapFilters dayCount={dates.length} tags={usedTags} filter={filter} onFilter={onFilter} />
+          {pinning ? (
+            <PinPlacer
+              on={map}
+              roomId={card.roomId}
+              tags={tags}
+              filters={filters}
+              onAdded={onPinned}
+              onStop={onStopPin}
+              onChanged={card.onChanged}
+            />
+          ) : (
+            <MapFilters {...filters} />
+          )}
           <ZoomButtons on={map} />
           {chosenPlace && (
             <PinCard

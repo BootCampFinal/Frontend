@@ -1,12 +1,12 @@
 import Image from "next/image";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { TagBadge, type Place, type Tag } from "@/entities/place";
 import { dayName, type PlanItem } from "@/entities/plan-item";
 import { AddToPlanDialog } from "@/features/add-to-plan";
 import { PrimaryButton, type ToastContent } from "@/shared/ui";
-import { cardSpot } from "../model/card-spot";
 import type { OpenMap } from "../model/open-map";
 import type { Stop } from "../model/room-pins";
+import { MAP_CARD, useMapCard } from "./use-map-card";
 
 type Props = {
   on: OpenMap;
@@ -27,32 +27,10 @@ type Props = {
 /** 누른 핀의 이름과 설명. 넓은 화면은 핀 옆에, 좁은 화면은 아래에 뜬다. */
 export function PinCard(props: Props) {
   const { on, roomId, place, tag, stops, dates, planItems, editable, onClose, onShowInList, onToast, onChanged } = props;
-  const card = useRef<HTMLElement>(null);
+  const card = useMapCard(on, place);
   const [adding, setAdding] = useState(false);
-  const { latitude, longitude } = place;
   // 여러 날에 담았으면 어느 날의 시각인지 알 수 없어 보이지 않는다. 일정에서 본다
   const time = stops.length === 1 && planItems.find(({ placeId, dayNumber }) => placeId === place.id && dayNumber === stops[0].day)?.startTime;
-
-  useLayoutEffect(() => {
-    const element = card.current!;
-    const follow = () => {
-      const { width, height } = element.getBoundingClientRect();
-      const { x, y } = cardSpot(on.pointOf({ latitude, longitude }), { width, height }, on.size());
-      element.style.setProperty("--x", `${x}px`);
-      element.style.setProperty("--y", `${y}px`);
-    };
-    follow();
-    return on.onMove(follow);
-  });
-
-  // 아래에 뜬 창이 핀을 가리면 지도를 올린다
-  useEffect(() => {
-    const element = card.current!;
-    element.focus({ preventScroll: true });
-    const isSheet = element.offsetWidth >= on.size().width;
-    const hidden = on.pointOf({ latitude, longitude }).y + 20 - element.offsetTop;
-    if (isSheet && hidden > 0) on.map.panBy(0, hidden);
-  }, [on, latitude, longitude]);
 
   // 한계: 「고치기」는 후보지 고치기 이슈에서 버튼 줄에 넣는다.
   return (
@@ -64,7 +42,7 @@ export function PinCard(props: Props) {
         onKeyDown={(event) => {
           if (event.key === "Escape") onClose();
         }}
-        className="absolute inset-x-0 bottom-0 z-20 rounded-t-[22px] bg-white px-4 pt-8 pb-8 shadow-dialog outline-none lg:inset-x-auto lg:top-(--y) lg:bottom-auto lg:left-(--x) lg:w-[300px] lg:rounded-2xl lg:p-4 lg:shadow-menu"
+        className={`${MAP_CARD} pt-8 pb-8 lg:w-[300px]`}
       >
         <span className="absolute top-[11.5px] left-1/2 h-[5px] w-[38px] -translate-x-1/2 rounded-full bg-line lg:hidden" />
         <div className="flex items-start justify-between gap-2">

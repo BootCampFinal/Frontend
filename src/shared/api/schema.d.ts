@@ -36,6 +36,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/rooms/{roomId}/tags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["createTag"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/rooms/{roomId}/plan-items": {
         parameters: {
             query?: never;
@@ -68,6 +84,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/rooms/{roomId}/invite": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getInvite"];
+        put?: never;
+        post: operations["createInvite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/rooms/{roomId}/folders": {
         parameters: {
             query?: never;
@@ -78,6 +110,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["createFolder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rooms/{roomId}/edit-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["requestEdit"];
         delete?: never;
         options?: never;
         head?: never;
@@ -148,6 +196,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/rooms/{roomId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["editRoom"];
+        trace?: never;
+    };
     "/api/rooms/{roomId}/plan-items/{itemId}": {
         parameters: {
             query?: never;
@@ -162,6 +226,38 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["editItem"];
+        trace?: never;
+    };
+    "/api/rooms/{roomId}/places/{placeId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["deletePlace"];
+        options?: never;
+        head?: never;
+        patch: operations["editPlace"];
+        trace?: never;
+    };
+    "/api/rooms/{roomId}/members/{memberId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["remove"];
+        options?: never;
+        head?: never;
+        patch: operations["changeRole"];
         trace?: never;
     };
     "/api/rooms/{roomId}/link-role": {
@@ -190,10 +286,42 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        delete?: never;
+        delete: operations["deleteFolder"];
         options?: never;
         head?: never;
         patch: operations["renameFolder"];
+        trace?: never;
+    };
+    "/api/rooms/{roomId}/edit-requests/{requestId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["decideEditRequest"];
+        trace?: never;
+    };
+    "/api/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getMe"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["changeNickname"];
         trace?: never;
     };
     "/api/rooms/{roomId}/state": {
@@ -228,38 +356,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/rooms/{roomId}/invite": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["getInvite"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/me": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["getMe"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/invites/{code}": {
         parameters: {
             query?: never;
@@ -271,6 +367,38 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rooms/{roomId}/tags/{tagId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["deleteTag"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rooms/{roomId}/members/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["leave"];
         options?: never;
         head?: never;
         patch?: never;
@@ -328,13 +456,8 @@ export interface components {
             /** Format: int64 */
             version: number;
         };
-        AddPlanItemRequest: {
-            /** Format: int64 */
-            placeId?: number | null;
-            /** Format: int32 */
-            dayNumber?: number | null;
-            /** Format: int64 */
-            beforeItemId?: number | null;
+        TagNameRequest: {
+            name?: string | null;
         };
         AddedView: {
             /** Format: int64 */
@@ -347,18 +470,52 @@ export interface components {
             data: components["schemas"]["AddedView"];
             error: components["schemas"]["ErrorBody"] | null;
         };
+        AddPlanItemRequest: {
+            /** Format: int64 */
+            placeId?: number | null;
+            /** Format: int32 */
+            dayNumber?: number | null;
+            /** Format: int64 */
+            beforeItemId?: number | null;
+        };
         AddPlaceRequest: {
             type?: string | null;
             /** Format: int64 */
             publicPlaceId?: number | null;
+            name?: string | null;
+            /** Format: double */
+            latitude?: number | null;
+            /** Format: double */
+            longitude?: number | null;
             description?: string | null;
             /** Format: int64 */
             tagId?: number | null;
             /** Format: int64 */
             folderId?: number | null;
         };
+        ApiResponseInviteView: {
+            success: boolean;
+            data: components["schemas"]["InviteView"];
+            error: components["schemas"]["ErrorBody"] | null;
+        };
+        InviteView: {
+            code: string | null;
+            expired: boolean;
+            linkRole: string;
+        };
         FolderNameRequest: {
             name?: string | null;
+        };
+        ApiResponseEditRequestChangedView: {
+            success: boolean;
+            data: components["schemas"]["EditRequestChangedView"];
+            error: components["schemas"]["ErrorBody"] | null;
+        };
+        EditRequestChangedView: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            version: number;
         };
         ApiResponseJoinedRoomView: {
             success: boolean;
@@ -394,6 +551,28 @@ export interface components {
             email: string;
             password: string;
         };
+        EditRoomRequest: {
+            name?: string | null;
+            description?: string | null;
+            /** Format: date */
+            startDate?: string | null;
+            /** Format: date */
+            endDate?: string | null;
+        };
+        ApiResponseRoomEditedView: {
+            success: boolean;
+            data: components["schemas"]["RoomEditedView"];
+            error: components["schemas"]["ErrorBody"] | null;
+        };
+        RoomEditedView: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            version: number;
+            /** Format: int32 */
+            movedItemCount: number;
+            skippedFields: string[];
+        };
         EditPlanItemRequest: {
             startTime?: string | null;
             memo?: string | null;
@@ -409,6 +588,45 @@ export interface components {
             /** Format: int64 */
             version: number;
             skippedFields: string[];
+        };
+        EditPlaceRequest: {
+            name?: string | null;
+            description?: components["schemas"]["JsonNode"] | null;
+            /** Format: int64 */
+            tagId?: number | null;
+            /** Format: int64 */
+            folderId?: number | null;
+            /** Format: double */
+            latitude?: number | null;
+            /** Format: double */
+            longitude?: number | null;
+        };
+        JsonNode: unknown;
+        ApiResponsePlaceEditedView: {
+            success: boolean;
+            data: components["schemas"]["PlaceEditedView"];
+            error: components["schemas"]["ErrorBody"] | null;
+        };
+        PlaceEditedView: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            version: number;
+            skippedFields: string[];
+        };
+        ChangeMemberRoleRequest: {
+            role: string;
+        };
+        ApiResponseMemberRoleChangedView: {
+            success: boolean;
+            data: components["schemas"]["MemberRoleChangedView"];
+            error: components["schemas"]["ErrorBody"] | null;
+        };
+        MemberRoleChangedView: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            version: number;
         };
         ChangeLinkRoleRequest: {
             role: string;
@@ -435,6 +653,12 @@ export interface components {
             /** Format: int64 */
             version: number;
             skippedFields: string[];
+        };
+        DecideEditRequestRequest: {
+            approve: boolean;
+        };
+        ChangeNicknameRequest: {
+            nickname: string;
         };
         ApiResponseMyRoomsView: {
             success: boolean;
@@ -567,16 +791,6 @@ export interface components {
             longitude: number;
             alreadyAdded: boolean;
         };
-        ApiResponseInviteView: {
-            success: boolean;
-            data: components["schemas"]["InviteView"];
-            error: components["schemas"]["ErrorBody"] | null;
-        };
-        InviteView: {
-            code: string | null;
-            expired: boolean;
-            linkRole: string;
-        };
         ApiResponseInvitePreviewView: {
             success: boolean;
             data: components["schemas"]["InvitePreviewView"];
@@ -584,6 +798,15 @@ export interface components {
         };
         InvitePreviewView: {
             roomName: string;
+        };
+        ApiResponseTagRemovedView: {
+            success: boolean;
+            data: components["schemas"]["TagRemovedView"];
+            error: components["schemas"]["ErrorBody"] | null;
+        };
+        TagRemovedView: {
+            /** Format: int64 */
+            version: number;
         };
         ApiResponseRemovedView: {
             success: boolean;
@@ -593,6 +816,17 @@ export interface components {
         RemovedView: {
             /** Format: int64 */
             undoId: number;
+            /** Format: int64 */
+            version: number;
+        };
+        ApiResponseMemberRemovedView: {
+            success: boolean;
+            data: components["schemas"]["MemberRemovedView"];
+            error: components["schemas"]["ErrorBody"] | null;
+        };
+        MemberRemovedView: {
+            /** Format: int64 */
+            id: number;
             /** Format: int64 */
             version: number;
         };
@@ -676,6 +910,32 @@ export interface operations {
             };
         };
     };
+    createTag: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                roomId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TagNameRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseAddedView"];
+                };
+            };
+        };
+    };
     addItem: {
         parameters: {
             query?: never;
@@ -728,6 +988,50 @@ export interface operations {
             };
         };
     };
+    getInvite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                roomId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseInviteView"];
+                };
+            };
+        };
+    };
+    createInvite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                roomId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseInviteView"];
+                };
+            };
+        };
+    };
     createFolder: {
         parameters: {
             query?: never;
@@ -750,6 +1054,28 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseAddedView"];
+                };
+            };
+        };
+    };
+    requestEdit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                roomId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseEditRequestChangedView"];
                 };
             };
         };
@@ -844,6 +1170,32 @@ export interface operations {
             };
         };
     };
+    editRoom: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                roomId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EditRoomRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseRoomEditedView"];
+                };
+            };
+        };
+    };
     removeItem: {
         parameters: {
             query?: never;
@@ -894,6 +1246,106 @@ export interface operations {
             };
         };
     };
+    deletePlace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                roomId: number;
+                placeId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseRemovedView"];
+                };
+            };
+        };
+    };
+    editPlace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                roomId: number;
+                placeId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EditPlaceRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePlaceEditedView"];
+                };
+            };
+        };
+    };
+    remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                roomId: number;
+                memberId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseMemberRemovedView"];
+                };
+            };
+        };
+    };
+    changeRole: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                roomId: number;
+                memberId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeMemberRoleRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseMemberRoleChangedView"];
+                };
+            };
+        };
+    };
     changeLinkRole: {
         parameters: {
             query?: never;
@@ -916,6 +1368,29 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseLinkRoleChangedView"];
+                };
+            };
+        };
+    };
+    deleteFolder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                roomId: number;
+                folderId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseRemovedView"];
                 };
             };
         };
@@ -943,6 +1418,77 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseFolderRenamedView"];
+                };
+            };
+        };
+    };
+    decideEditRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                roomId: number;
+                requestId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecideEditRequestRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseEditRequestChangedView"];
+                };
+            };
+        };
+    };
+    getMe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseUserView"];
+                };
+            };
+        };
+    };
+    changeNickname: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeNicknameRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseUserView"];
                 };
             };
         };
@@ -996,48 +1542,6 @@ export interface operations {
             };
         };
     };
-    getInvite: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                roomId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseInviteView"];
-                };
-            };
-        };
-    };
-    getMe: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseUserView"];
-                };
-            };
-        };
-    };
     preview: {
         parameters: {
             query?: never;
@@ -1056,6 +1560,51 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseInvitePreviewView"];
+                };
+            };
+        };
+    };
+    deleteTag: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                roomId: number;
+                tagId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseTagRemovedView"];
+                };
+            };
+        };
+    };
+    leave: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                roomId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseVoid"];
                 };
             };
         };

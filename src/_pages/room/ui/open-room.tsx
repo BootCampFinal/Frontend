@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { filterText, isShown, SHOW_ALL, type PlanFilter } from "@/entities/plan-item";
 import { canEdit, type RoomState } from "@/entities/room";
 import type { FoundPlace } from "@/features/search-place";
@@ -28,6 +28,8 @@ export function OpenRoom({ state, justCreated, onReload }: Props) {
   const [picked, setPicked] = useState<number>();
   const [wanted, setWanted] = useState(SHOW_ALL); // 골라 보는 날짜와 태그
   const [aim, setAim] = useState<{ placeId: number }>(); // 누른 핀. 다시 누르면 새 값이라 목록이 다시 따라간다
+  const [pinning, setPinning] = useState(false); // 지도에 직접 핀을 찍는 중
+  const pinButton = useRef<HTMLButtonElement>(null);
   const [toast, setToast] = useState<ToastContent>();
   const [saveStatus, setSaveStatus] = useState<SaveStatus>("idle");
   const dates = tripDates(room);
@@ -53,6 +55,20 @@ export function OpenRoom({ state, justCreated, onReload }: Props) {
     setView(inPlan ? "plan" : "places");
     if (!inPlan) setSearch("closed");
     setAim(aim && { ...aim });
+  }
+
+  /** 찍는 동안 담은 곳이 모두 보이게 조건을 푼다. */
+  function startPin() {
+    setSearch((now) => (now === "open" ? "closed" : now));
+    setView("map");
+    if (pinning) return;
+    filterBy(SHOW_ALL);
+    setPinning(true);
+  }
+
+  function stopPin() {
+    setPinning(false);
+    pinButton.current?.focus();
   }
 
   function openInvite() {
@@ -141,6 +157,7 @@ export function OpenRoom({ state, justCreated, onReload }: Props) {
               folders={folders}
               places={places}
               onBack={() => setSearch("closed")}
+              onPin={startPin}
               onFound={setFound}
               onChanged={onReload}
             />
@@ -158,6 +175,9 @@ export function OpenRoom({ state, justCreated, onReload }: Props) {
               editable={editable}
               backFromSearch={search === "closed"}
               onSearch={() => setSearch("open")}
+              pinning={pinning}
+              onPin={startPin}
+              pinButton={pinButton}
               onToast={setToast}
               onChanged={onReload}
             />
@@ -204,6 +224,13 @@ export function OpenRoom({ state, justCreated, onReload }: Props) {
             onFilter={filterBy}
             onChoose={(placeId) => setAim(placeId === undefined ? undefined : { placeId })}
             onShowInList={showInList}
+            pinning={pinning && editable}
+            onPinned={(name) => {
+              stopPin();
+              setWanted(SHOW_ALL); // 그사이 고른 조건 때문에 방금 넣은 곳이 숨지 않게 한다
+              setToast({ text: `${name} · 후보지에 넣었어요` });
+            }}
+            onStopPin={stopPin}
             onToast={setToast}
             onChanged={onReload}
           />

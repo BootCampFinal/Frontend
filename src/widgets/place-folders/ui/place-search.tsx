@@ -12,6 +12,8 @@ type Props = {
   folders: Folder[];
   places: Place[];
   onBack: () => void;
+  /** 찾는 대신 지도에 직접 핀을 찍으러 간다. */
+  onPin: () => void;
   /** 보이는 결과가 바뀌었다. 화면이 닫히면 빈 목록을 넘긴다. */
   onFound: (places: FoundPlace[]) => void;
   /** 후보지를 담았다. 회의실 상태를 다시 받아야 한다. */
@@ -19,7 +21,7 @@ type Props = {
 };
 
 /** 장소를 찾아 폴더에 담는 화면. 넓은 화면은 후보지 칸에, 좁은 화면은 한 화면에 가득 보인다. */
-export function PlaceSearch({ roomId, folders, places, onBack, onFound, onChanged }: Props) {
+export function PlaceSearch({ roomId, folders, places, onBack, onPin, onFound, onChanged }: Props) {
   const input = useRef<HTMLInputElement>(null);
   const { text, type, more, retry, found, loading, failed } = usePlaceSearch(roomId);
   const memory = `mijeong.folder.${roomId}`; // 마지막에 고른 폴더를 회의실마다 기억한다
@@ -42,11 +44,14 @@ export function PlaceSearch({ roomId, folders, places, onBack, onFound, onChange
 
   let results = null;
   if (failed === "first") {
-    // 한계: 「지도에 핀 찍기」 버튼과 안내는 28번 이슈에서 넣는다.
     results = (
-      <Nothing image="coral-map" title="검색이 안 돼요" detail="잠시 뒤에 다시 눌러 주세요.">
+      <Nothing image="coral-map" title="검색이 안 돼요" detail="잠시 뒤에 다시 눌러 주세요. 지도에 직접 핀을 찍어도 돼요.">
         <PrimaryButton icon="refresh" onClick={retry} className="mt-4 h-12">
           다시 찾기
+        </PrimaryButton>
+        <PrimaryButton tone="outline" onClick={onPin} className="mt-0.5 h-12">
+          <Image src="/images/icons/pin-plus.svg" alt="" width={18} height={18} />
+          지도에 핀 찍기
         </PrimaryButton>
       </Nothing>
     );
@@ -102,7 +107,14 @@ export function PlaceSearch({ roomId, folders, places, onBack, onFound, onChange
   } else if (loading) {
     results = <p className="pt-[22px] text-center text-body text-ink-soft">찾고 있어요…</p>;
   } else if (found) {
-    results = <Nothing image="yellow-ticket" title="검색 결과가 없습니다" />;
+    results = (
+      <Nothing image="yellow-ticket" title="검색 결과가 없습니다" detail="지도에 직접 핀을 찍어서 담을 수 있어요.">
+        <PrimaryButton onClick={onPin} className="mt-4 h-12">
+          <Image src="/images/icons/pin-plus.svg" alt="" width={18} height={18} className="brightness-0 invert" />
+          지도에 핀 찍기
+        </PrimaryButton>
+      </Nothing>
+    );
   }
 
   return (
