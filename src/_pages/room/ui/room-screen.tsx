@@ -8,10 +8,10 @@ import { OpenRoom } from "./open-room";
 import { RoomLoading } from "./room-loading";
 
 /** 회의실 화면(S-04). 회의실 상태(API-11)를 여기서 받아 각 기능에 넘긴다. */
-export function RoomScreen({ roomId }: { roomId: number }) {
+export function RoomScreen({ roomId, justCreated = false }: { roomId: number; justCreated?: boolean }) {
   const [state, setState] = useState<RoomState>();
   const [problem, setProblem] = useState<"closed" | "failed">();
-  const [tries, setTries] = useState(0);
+  const [loads, setLoads] = useState(0);
 
   useEffect(() => {
     let gone = false;
@@ -29,14 +29,17 @@ export function RoomScreen({ roomId }: { roomId: number }) {
     return () => {
       gone = true;
     };
-  }, [roomId, tries]);
+  }, [roomId, loads]);
+
+  /** 보던 화면은 그대로 두고 회의실 상태를 다시 받는다. */
+  const reload = () => setLoads((count) => count + 1);
 
   function retry() {
     setProblem(undefined);
-    setTries(tries + 1);
+    reload();
   }
 
   if (problem === "closed") return <RoomNotFound />;
-  if (problem === "failed") return <RoomLoadFailed onRetry={retry} />;
-  return state ? <OpenRoom state={state} /> : <RoomLoading />;
+  if (state) return <OpenRoom state={state} justCreated={justCreated} onReload={reload} />;
+  return problem === "failed" ? <RoomLoadFailed onRetry={retry} /> : <RoomLoading />;
 }

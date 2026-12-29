@@ -15,7 +15,7 @@ export function CreateRoomPage() {
   return (
     <CreateRoomDialog
       onClose={() => router.replace("/rooms", { scroll: false })}
-      onCreated={(id) => router.replace(`/rooms/${id}`)}
+      onCreated={(id) => router.replace(`/rooms/${id}?created=1`)}
     />
   );
 }

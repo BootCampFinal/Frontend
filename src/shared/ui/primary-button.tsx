@@ -2,7 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import type { ComponentProps, ReactNode } from "react";
 
-type Shown = { icon?: "plus" | "refresh"; children: ReactNode };
+type Shown = { icon?: "plus" | "refresh" | "link"; children: ReactNode };
 
 type LinkProps = Omit<ComponentProps<typeof Link>, "children"> & Shown & { tone?: "navy" | "soft" };
 

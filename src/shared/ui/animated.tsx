@@ -1,10 +1,7 @@
 "use client";
 
 import { type CSSProperties, type ReactNode, type Ref, useLayoutEffect, useRef } from "react";
-
-/** 기기에서 「움직임 줄이기」를 켜 두었는지 */
-const prefersCalm = () =>
-  typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+import { prefersCalm } from "@/shared/lib";
 
 type Props = {
   as?: "div" | "span" | "g";
