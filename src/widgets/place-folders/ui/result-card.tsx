@@ -1,12 +1,17 @@
 import Image from "next/image";
+import { useState } from "react";
 import { useAddPlace } from "@/features/add-place";
 import type { FoundPlace } from "@/features/search-place";
 import { WarningBox } from "@/shared/ui";
 
-type Props = { roomId: number; folderId: number; place: FoundPlace; added: boolean; onChanged: () => void };
+type Props = { roomId: number; folderId: number; place: FoundPlace; inRoom: boolean; onChanged: () => void };
 
-/** 검색 결과 한 곳. 담기를 한 번 누르면 고른 폴더에 들어간다. */
-export function ResultCard({ roomId, folderId, place, added, onChanged }: Props) {
+/** 검색 결과 한 곳. 담기를 한 번 누르면 고른 폴더에 들어간다. `inRoom`은 지금 후보지에 있는 곳이다. */
+export function ResultCard({ roomId, folderId, place, inRoom, onChanged }: Props) {
+  // 후보지에 있다가 지워지면, 찾을 때 서버가 이미 담은 곳이라고 했어도 다시 담을 수 있다
+  const [wasInRoom, setWasInRoom] = useState(inRoom);
+  if (inRoom && !wasInRoom) setWasInRoom(true);
+  const added = inRoom || (place.alreadyAdded && !wasInRoom);
   const { step, add } = useAddPlace({ roomId, folderId, publicPlaceId: place.publicPlaceId, added, onChanged });
   const done = step === "added";
   const label = done ? "담은 곳" : step === "adding" ? "담는 중…" : "담기";

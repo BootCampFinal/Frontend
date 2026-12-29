@@ -7,6 +7,7 @@ type Options = { roomId: number; folderId: number; publicPlaceId: number; added:
 /** 찾은 곳을 폴더에 담는다. `added`는 서버가 이미 담은 곳이라고 알려 준 것이다. */
 export function useAddPlace({ roomId, folderId, publicPlaceId, added, onChanged }: Options) {
   const [step, setStep] = useState<"ready" | "adding" | "added" | "failed">("ready");
+  if (added && step !== "ready") setStep("ready"); // 담긴 뒤에는 `added`만 본다. 지워지면 다시 담을 수 있다
   const now = added ? "added" : step;
 
   async function add() {
