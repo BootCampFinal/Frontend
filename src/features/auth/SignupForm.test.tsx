@@ -49,6 +49,33 @@ test("t04 비밀번호가 7자면 안내하고 8자면 통과한다", async () =
   expectPassed();
 });
 
+test.each([
+  ["영문 73자", "a".repeat(73)],
+  ["한글 25자", "가".repeat(25)],
+])("비밀번호가 72바이트를 넘으면 안내하고 줄이면 통과한다: %s", async (_, long) => {
+  await signUp({ 비밀번호: long, "비밀번호 한 번 더": long });
+  expectOnlyError("비밀번호", "너무 길어요. 영문과 숫자는 72자, 한글은 24자까지 돼요.");
+  await userEvent.type(screen.getByLabelText("비밀번호"), "{Backspace}");
+  await userEvent.type(screen.getByLabelText("비밀번호 한 번 더"), "{Backspace}");
+  await userEvent.click(button());
+  expectPassed();
+});
+
+test("이모지도 서버처럼 한 글자로 센다: 10자 닉네임은 통과한다", async () => {
+  await signUp({ 닉네임: "가나다라마바사아자🏝" });
+  expectPassed();
+});
+
+test("이모지도 서버처럼 한 글자로 센다: 이모지 하나는 닉네임이 안 된다", async () => {
+  await signUp({ 닉네임: "🏝" });
+  expectOnlyError("닉네임", "2자에서 10자까지 적어 주세요.");
+});
+
+test("이모지도 서버처럼 한 글자로 센다: 이모지 7개는 비밀번호가 안 된다", async () => {
+  await signUp({ 비밀번호: "🏝".repeat(7), "비밀번호 한 번 더": "🏝".repeat(7) });
+  expectOnlyError("비밀번호", "8자 이상 적어 주세요.");
+});
+
 test("비밀번호 두 개가 다르면 안내한다", async () => {
   await signUp({ "비밀번호 한 번 더": "travel2028" });
   expectOnlyError("비밀번호 한 번 더", "위에 적은 비밀번호와 달라요.");
