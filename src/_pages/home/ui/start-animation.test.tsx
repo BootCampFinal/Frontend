@@ -54,7 +54,8 @@ test("같은 탭에서 다시 열면 나오지 않는다", () => {
 });
 
 test.each([
-  ["누르면", () => fireEvent.click(document.body)],
+  ["덮개를 누르면", () => fireEvent.click(part("cover"))],
+  ["올라오는 첫 화면을 누르면", () => fireEvent.click(part("page"))],
   ["키를 누르면", () => fireEvent.keyDown(document.body, { key: "Tab" })],
 ])("%s 바로 건너뛴다", (_, skip) => {
   render(page);

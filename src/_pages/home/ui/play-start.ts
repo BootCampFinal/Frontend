@@ -55,11 +55,12 @@ function arrange(parts: StartParts, t: number, { height, unit }: View) {
 /** 시작 애니메이션을 튼다. 끝나거나, 누르거나, 그릴 수 없으면 done을 부른다. 돌려주는 함수는 바로 치운다. */
 export function playStart(parts: StartParts, done: () => void) {
   const { cover, page, front, canvas } = parts;
+  const root = cover.parentElement!; // 아이폰 사파리는 window에만 단 click을 보내지 않을 때가 있다
   let frame = 0;
 
   function clear() {
     cancelAnimationFrame(frame);
-    window.removeEventListener("click", finish, true);
+    root.removeEventListener("click", finish, true);
     window.removeEventListener("keydown", finish, true);
     cover.hidden = front.hidden = true;
     page.style.transform = page.parentElement!.style.zIndex = "";
@@ -70,7 +71,7 @@ export function playStart(parts: StartParts, done: () => void) {
     done();
   }
 
-  window.addEventListener("click", finish, true);
+  root.addEventListener("click", finish, true);
   window.addEventListener("keydown", finish, true);
   cover.hidden = front.hidden = false;
 
