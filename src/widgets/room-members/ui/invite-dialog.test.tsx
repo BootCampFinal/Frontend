@@ -13,7 +13,10 @@ const usable = { code: "Xk3v9Qp2", expired: false, linkRole: "VIEWER" };
 const expired = { code: null, expired: true, linkRole: "VIEWER" };
 const onClose = vi.fn();
 const onChanged = vi.fn();
-const open = (myMemberId = 1) => render(<InviteDialog roomId={7} {...{ members, myMemberId, onlineMemberIds: [1], onClose, onChanged }} />);
+const dialog = (myMemberId = 1, version = 5, now = members) => (
+  <InviteDialog roomId={7} {...{ version, members: now, myMemberId, onlineMemberIds: [1, 2], onClose, onChanged }} />
+);
+const open = (myMemberId = 1) => render(dialog(myMemberId));
 const link = () => screen.findByRole<HTMLInputElement>("textbox", { name: "초대 링크" });
 const button = (name: string) => screen.getByRole("button", { name });
 
@@ -109,11 +112,141 @@ test("만료되면 방장이 아닌 사람에게 방장에게 부탁하라고 �
   expect(onClose).toHaveBeenCalledOnce();
 });
 
-test("만료되면 방장에게는 부탁하라고 하지 않는다", async () => {
+test("만료되면 방장은 새 링크를 만든다", async () => {
   accept(expired);
-  open(1);
+  open();
   expect(await screen.findByRole("alert")).toHaveTextContent("초대 링크가 만료됐어요");
   expect(screen.getByRole("alert")).not.toHaveTextContent("부탁");
+  accept({ ...usable, code: "New1" });
+  await userEvent.click(button("새 링크 만들기"));
+  expect(await link()).toHaveValue("localhost:3000/i/New1");
+  expect(calls().at(-1)).toBe("POST /api/rooms/7/invite");
+});
+
+test("쓸 수 있는 링크가 있으면 새 링크 만들기가 보이지 않는다", async () => {
+  accept(usable);
+  open();
+  await link();
+  expect(screen.queryByRole("button", { name: "새 링크 만들기" })).not.toBeInTheDocument();
+});
+
+test("다른 창에서 이미 새 링크를 만들었으면 그 링크를 보여 준다", async () => {
+  accept(expired);
+  open();
+  await screen.findByRole("alert");
+  refuse(409, "CONFLICT");
+  accept({ ...usable, code: "Other" });
+  await userEvent.click(button("새 링크 만들기"));
+  expect(await link()).toHaveValue("localhost:3000/i/Other");
+});
+
+test("새 링크를 만들지 못하면 한 번 더 해 보고, 또 실패하면 다시 만들 수 있다", async () => {
+  accept(expired);
+  open();
+  await screen.findByRole("alert");
+  refuse(500, "INTERNAL_ERROR");
+  refuse(500, "INTERNAL_ERROR");
+  await userEvent.click(button("새 링크 만들기"));
+  expect(await screen.findByText("초대 링크를 만들지 못했어요")).toBeInTheDocument();
+  accept(usable);
+  await userEvent.click(button("다시 만들기"));
+  expect(await link()).toBeInTheDocument();
+});
+
+const manage = (name: string) => userEvent.click(screen.getByRole("button", { name: new RegExp(`^${name} 님 관리`) }));
+
+async function askToRemove(name: string) {
+  await manage(name);
+  await userEvent.click(button("회의실에서 내보내기"));
+  expect(screen.getByRole("dialog", { name: `${name} 님을 내보낼까요?` })).toHaveTextContent("초대 링크도 새로 바뀌어요");
+}
+
+test("방장은 자신을 뺀 일행만 관리하고, 방장이 아니면 아무도 관리하지 못한다", async () => {
+  accept(usable);
+  const { unmount } = open();
+  await link();
+  expect(screen.getAllByRole("button", { name: /님 관리/ }).map(({ textContent }) => textContent)).toEqual([
+    "🏝섬 님 관리, 편집자",
+    "민수 님 관리, 뷰어",
+  ]);
+  unmount();
+  accept(usable);
+  open(2);
+  await link();
+  expect(screen.queryByRole("button", { name: /님 관리/ })).not.toBeInTheDocument();
+});
+
+test("내보내면 목록에서 바로 빠지고 새 링크가 보인다 (T-20)", async () => {
+  accept(usable);
+  const { rerender } = open();
+  await link();
+  await askToRemove("민수");
+  expect(calls()).toHaveLength(1);
+
+  accept({ id: 3, version: 6 });
+  let arrive = (_: Response) => {};
+  server.mockReturnValueOnce(new Promise((resolve) => (arrive = resolve)));
+  await userEvent.click(button("내보내기"));
+  expect(calls().slice(1)).toEqual(["DELETE /api/rooms/7/members/3", "GET /api/rooms/7/invite"]);
+  expect(onChanged).toHaveBeenCalledOnce();
+  expect(screen.getByRole("heading", { name: "일행 2명" })).toBeInTheDocument();
+  expect(screen.queryByRole("textbox")).not.toBeInTheDocument(); // 옛 링크를 복사할 수 없다
+
+  await act(async () => arrive(Response.json({ success: true, data: { ...usable, code: "New1" }, error: null })));
+  expect(await link()).toHaveValue("localhost:3000/i/New1");
+  rerender(dialog(1, 6, members.slice(0, 2)));
+  expect(calls()).toHaveLength(3);
+});
+
+test("내보내지 못하면 알리고, 그대로 있기를 누르면 일행 창으로 돌아간다", async () => {
+  accept(usable);
+  open();
+  await link();
+  await askToRemove("민수");
+  refuse(500, "INTERNAL_ERROR");
+  await userEvent.click(button("내보내기"));
+  expect(await screen.findByRole("alert")).toHaveTextContent("내보내지 못했어요");
+  expect(onChanged).not.toHaveBeenCalled();
+  await userEvent.click(button("그대로 있기"));
+  expect(screen.getByRole("dialog", { name: "민수 님" })).toBeInTheDocument();
+  await userEvent.click(button("닫기"));
+  expect(screen.getByRole("heading", { name: "일행 3명" })).toBeInTheDocument();
+});
+
+test("내보내려는 사람이 먼저 나갔으면 내보낸 것으로 본다", async () => {
+  accept(usable);
+  open();
+  await link();
+  await askToRemove("민수");
+  refuse(404, "NOT_FOUND");
+  accept(usable);
+  await userEvent.click(button("내보내기"));
+  expect(await screen.findByRole("heading", { name: "일행 2명" })).toBeInTheDocument();
+  expect(onChanged).toHaveBeenCalledOnce();
+  expect(await link()).toBeInTheDocument();
+});
+
+test("창을 열어 둔 사이 누가 빠지면 링크를 다시 받고, 누가 들어오면 그대로 둔다", async () => {
+  accept(usable);
+  const { rerender } = open(2);
+  await link();
+  rerender(dialog(2, 6, [...members, { id: 4, nickname: "지우", role: "VIEWER", status: "ACTIVE" }]));
+  expect(calls()).toHaveLength(1);
+  accept({ ...usable, code: "New1" });
+  rerender(dialog(2, 7));
+  expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+  expect(await link()).toHaveValue("localhost:3000/i/New1");
+});
+
+test("고른 링크 권한은 일행 창에 다녀와도 그대로다", async () => {
+  accept(usable);
+  open();
+  await link();
+  accept({ id: 7, version: 6 });
+  await userEvent.click(button("함께 고치기"));
+  await manage("민수");
+  await userEvent.click(button("닫기"));
+  expect(button("함께 고치기")).toHaveAttribute("aria-pressed", "true");
 });
 
 test("링크를 받지 못하면 한 번 더 해 보고, 또 실패하면 다시 불러올 수 있다", async () => {
