@@ -1,4 +1,18 @@
-export { countDays, isoDate, monthDays, periodText, spokenDate, stayText, today, type Period } from "./dates";
+export {
+  countDays,
+  dayText,
+  firstDay,
+  isoDate,
+  monthDays,
+  periodText,
+  spokenDate,
+  stayText,
+  today,
+  tripDates,
+  tripText,
+  type Period,
+} from "./dates";
+export { dayColor } from "./day-colors";
 export { explainFailure, type Failure } from "./explain-failure";
 export { entryPath, isEntry, safeReturnTo } from "./return-to";
 export { textLength } from "./text-length";

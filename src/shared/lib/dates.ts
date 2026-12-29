@@ -26,6 +26,33 @@ export function periodText({ startDate, endDate }: Period) {
   return `${start} – ${(sameYear ? endDate.slice(5) : endDate).replaceAll("-", ". ")}`;
 }
 
+/** 여행하는 날짜들. 기간을 정하지 않았으면 비어 있다. */
+export function tripDates({ startDate, endDate }: Period) {
+  if (!startDate || !endDate) return [];
+  return Array.from({ length: countDays(startDate, endDate) }, (_, index) =>
+    new Date(Date.parse(startDate) + index * DAY).toISOString().slice(0, 10),
+  );
+}
+
+/** 처음 고를 일차. 여행 중이면 오늘, 아니면 첫째 날이다 (F-MAP-01). */
+export const firstDay = (dates: string[]) => Math.max(dates.indexOf(today()), 0) + 1;
+
+/** 「1월 22일 금」 */
+export function dayText(date: string) {
+  const day = new Date(date);
+  return `${day.getUTCMonth() + 1}월 ${day.getUTCDate()}일 ${"일월화수목금토"[day.getUTCDay()]}`;
+}
+
+/** 「1월 22일 금 – 24일 일 · 2박 3일」 */
+export function tripText({ startDate, endDate }: Period) {
+  if (!startDate || !endDate) return "날짜 미정";
+  const stay = stayText(countDays(startDate, endDate));
+  if (startDate === endDate) return `${dayText(startDate)} · ${stay}`;
+  const sameMonth = startDate.slice(0, 7) === endDate.slice(0, 7);
+  const end = sameMonth ? dayText(endDate).replace(/^\d+월 /, "") : dayText(endDate);
+  return `${dayText(startDate)} – ${end} · ${stay}`;
+}
+
 /** 화면 읽기 프로그램이 읽을 날짜. */
 export const spokenDate = (date: string) =>
   new Date(date).toLocaleDateString("ko-KR", { dateStyle: "full", timeZone: "UTC" });

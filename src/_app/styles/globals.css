@@ -13,6 +13,8 @@
   --color-danger-soft: #fdecea; /* 상태/위험-바탕 */
   --color-page: #f2f4f5; /* 배경/페이지 */
   --color-tile: #f5f6f8; /* 배경/축제 */
+  --color-map: #cfe6f7; /* 지도/진함 */
+  --color-undecided: #8a93a1; /* 일차/담지 않음 */
 
   /* 티켓. ink가 붙은 것이 글자색이다. */
   --color-apricot: #ffe9d7; /* 티켓/살구 */
@@ -54,6 +56,7 @@
   --text-tag: 12px; /* 캡션/태그 */
   --text-tag--line-height: 17.4px;
 
+  --shadow-card: 0 4px 12px #1b1e2a0a, 0 1px 2px #1b1e2a0f; /* 카드 그림자 */
   --shadow-dialog: 0 16px 24px #1b1e2a29; /* 창 그림자 */
 
   /* 두리번거리는 핀 (_pages/rooms/ui/looking-pin). 한 바퀴가 6초다. */
