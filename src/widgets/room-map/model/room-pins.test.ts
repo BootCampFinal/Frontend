@@ -5,6 +5,7 @@ import { toRoomPins, type PinSource } from "./room-pins";
 const tags: PinSource["tags"] = [
   { id: 1, name: "명소", code: "SIGHT" },
   { id: 2, name: "야경", code: "CUSTOM" },
+  { id: 3, name: "새 태그", code: "NEW_CODE" },
 ];
 const place = (id: number, tagId = 1) => ({ id, tagId, name: `장소${id}`, latitude: 33.4, longitude: 126.5 });
 const item = (placeId: number, dayNumber: number | null, position: number) => ({
@@ -54,7 +55,7 @@ test("색 10가지를 돌려쓴다", () => {
   expect(dayColor(11)).toBe(dayColor(1));
 });
 
-test("태그를 핀에 넘기고, 태그를 찾지 못하면 기타로 본다", () => {
-  const pins = pinsOf([], [place(1, 2), place(2, 99)]);
-  expect(pins.map((pin) => pin.tagCode)).toEqual(["CUSTOM", "ETC"]);
+test("태그를 핀에 넘기고, 찾지 못한 태그와 모르는 코드는 기타로 본다", () => {
+  const pins = pinsOf([], [place(1, 2), place(2, 99), place(3, 3)]);
+  expect(pins.map((pin) => pin.tagCode)).toEqual(["CUSTOM", "ETC", "ETC"]);
 });

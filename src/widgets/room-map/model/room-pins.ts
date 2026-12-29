@@ -1,13 +1,14 @@
+import type { Schemas } from "@/shared/api";
 import { dayColor, NO_DAY_COLOR } from "./day-color";
 
-export type TagCode = "SIGHT" | "FOOD" | "CAFE" | "SHOP" | "ETC" | "CUSTOM";
+const TAG_CODES = ["SIGHT", "FOOD", "CAFE", "SHOP", "ETC", "CUSTOM"] as const;
+export type TagCode = (typeof TAG_CODES)[number];
 
-/** API-11에서 핀을 그리는 데 쓰는 칸만 적었다. */
+/** API-11에서 핀을 그리는 데 쓰는 칸만 골랐다. dayNumber가 null이면 날짜 미정 칸이다. */
 export type PinSource = {
-  tags: { id: number; name: string; code: TagCode }[];
-  places: { id: number; tagId: number; name: string; latitude: number; longitude: number }[];
-  /** dayNumber가 null이면 날짜 미정 칸이다. */
-  planItems: { id: number; placeId: number; dayNumber: number | null; position: number }[];
+  tags: Pick<Schemas["TagView"], "id" | "name" | "code">[];
+  places: Pick<Schemas["StatePlace"], "id" | "tagId" | "name" | "latitude" | "longitude">[];
+  planItems: Pick<Schemas["StatePlanItem"], "id" | "placeId" | "dayNumber" | "position">[];
 };
 
 export type RoomPin = {
@@ -37,7 +38,7 @@ export function toRoomPins({ tags, places, planItems }: PinSource): RoomPin[] {
       placeId: place.id,
       latitude: place.latitude,
       longitude: place.longitude,
-      tagCode: tag?.code ?? "ETC",
+      tagCode: TAG_CODES.find((code) => code === tag?.code) ?? "ETC",
       color: stops.length ? dayColor(stops[0].day) : NO_DAY_COLOR,
       text: pinText(stops, dayCount),
       label: [place.name, tag?.name, where || "후보지"].filter(Boolean).join(", "),
