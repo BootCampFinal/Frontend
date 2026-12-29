@@ -2,14 +2,27 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useForm } from "@/shared/lib";
-import { TextField, Toast } from "@/shared/ui";
+import { useRouter } from "next/navigation";
+import { entryPath, safeReturnTo, useForm } from "@/shared/lib";
+import { FormMessage, TextField } from "@/shared/ui";
+import { signup } from "../api/signup";
 import { checkSignup } from "../model/check-signup";
+import { explainSignupFailure } from "../model/explain-signup-failure";
 
 const empty = { email: "", password: "", passwordAgain: "", nickname: "" };
 
-export function SignupForm() {
-  const { values, field, submit, passed } = useForm(empty, checkSignup);
+export function SignupForm({ next }: { next?: string }) {
+  const router = useRouter();
+  const returnTo = safeReturnTo(next);
+  const { values, field, submit, sending, message } = useForm(
+    empty,
+    checkSignup,
+    async ({ email, password, nickname }) => {
+      await signup({ email: email.trim(), password, nickname: nickname.trim() });
+      router.replace(returnTo);
+    },
+    explainSignupFailure,
+  );
   const filled = Object.values(values).every((value) => value.trim());
 
   return (
@@ -35,22 +48,21 @@ export function SignupForm() {
           hint="일행에게 보이는 이름이에요. 나중에 바꿀 수 있어요."
           {...field("nickname")}
         />
+        <FormMessage>{message}</FormMessage>
         <button
-          disabled={!filled}
+          disabled={!filled || sending}
           className="mt-0.5 flex h-[52px] w-full cursor-pointer items-center justify-center rounded-xl bg-navy text-body font-bold text-white transition hover:brightness-125 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy disabled:cursor-default disabled:bg-line disabled:text-ink-faint disabled:brightness-100"
         >
-          가입하고 시작하기
+          {sending ? "가입하는 중…" : "가입하고 시작하기"}
         </button>
       </form>
 
       <p className="mt-[11px] flex justify-center gap-1.5 text-label text-ink-soft">
         이미 가입했나요?
-        <Link href="/login" className="font-bold text-navy hover:underline">
+        <Link href={entryPath("/login", returnTo)} className="font-bold text-navy hover:underline">
           로그인
         </Link>
       </p>
-      {/* 서버를 연결하면 지운다 */}
-      <Toast>{passed && "잘 적었어요. 서버는 아직 연결하지 않았어요."}</Toast>
     </div>
   );
 }
