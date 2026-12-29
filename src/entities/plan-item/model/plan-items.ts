@@ -29,3 +29,25 @@ export function moveItem(items: PlanItem[], itemId: number, { dayNumber, beforeI
   const moved = new Map(day.map((each, position) => [each.id, { ...each, position }]));
   return items.map((each) => moved.get(each.id) ?? each);
 }
+
+/** 옮기면 날이나 순서가 달라지는지. 제자리에 놓은 것은 저장하지 않는다. */
+export function isMoved(items: PlanItem[], itemId: number, spot: Spot) {
+  const item = items.find(({ id }) => id === itemId);
+  if (!item) return false;
+  const orderIn = (list: PlanItem[]) => itemsOn(list, spot.dayNumber).findIndex(({ id }) => id === itemId);
+  return item.dayNumber !== spot.dayNumber || orderIn(items) !== orderIn(moveItem(items, itemId, spot));
+}
+
+/** 키보드로 한 칸 위(-1)나 아래(1)로 옮길 자리. 그날의 끝이면 `days`에서 옆 날로 넘어가고, 갈 곳이 없으면 없다. */
+export function nextSpot(items: PlanItem[], days: Day[], itemId: number, step: -1 | 1): Spot | undefined {
+  const item = items.find(({ id }) => id === itemId);
+  if (!item) return;
+  const { dayNumber } = item;
+  const day = itemsOn(items, dayNumber);
+  const index = day.findIndex(({ id }) => id === itemId);
+  if (step === -1 && index > 0) return { dayNumber, beforeItemId: day[index - 1].id };
+  if (step === 1 && index < day.length - 1) return { dayNumber, beforeItemId: day[index + 2]?.id ?? null };
+  const next = days[days.indexOf(dayNumber) + step];
+  if (next === undefined) return;
+  return { dayNumber: next, beforeItemId: step === 1 ? (itemsOn(items, next)[0]?.id ?? null) : null };
+}

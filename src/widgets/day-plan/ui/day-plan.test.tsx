@@ -1,3 +1,4 @@
+import { DndContext } from "@dnd-kit/core";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
@@ -36,10 +37,12 @@ function Screen(changed: Changed) {
   const [toast, setToast] = useState<ToastContent>();
   return (
     <>
-      <DayPlan
-        roomId={7} version={1} dates={dates} items={first} places={places} tags={[]} day={1} editable
-        onPickDay={vi.fn()} onToast={setToast} onSaveStatus={onSaveStatus} onChanged={onChanged} {...changed}
-      />
+      <DndContext>
+        <DayPlan
+          roomId={7} version={1} dates={dates} items={first} places={places} tags={[]} day={1} editable
+          onPickDay={vi.fn()} onToast={setToast} onSaveStatus={onSaveStatus} onChanged={onChanged} {...changed}
+        />
+      </DndContext>
       <Toast toast={toast} onToast={setToast} />
     </>
   );
@@ -91,7 +94,7 @@ test("위아래로 옮기면 저장을 기다리지 않고 바뀌고, 어느 항
   await press("아래로 옮기기");
   expect(names("1일차")).toEqual(["1부산역", "2감천문화마을", "3흰여울문화마을"]);
   await waitFor(() => expect(sentBody()).toEqual({ dayNumber: 1, beforeItemId: null }));
-  expect(screen.getByRole("status")).toBeEmptyDOMElement(); // 위아래로 옮길 때는 알리지 않는다
+  expect(screen.getAllByRole("status").at(-1)).toBeEmptyDOMElement(); // 위아래로 옮길 때는 알리지 않는다
 });
 
 test("다른 날로 옮기면 그날의 맨 끝에 놓고 알린다. 지금 있는 날은 고를 수 없다", async () => {
@@ -185,7 +188,7 @@ test("앞의 저장만 실패하고 같은 것을 또 옮겼으면 「다시 하
   await failFirst();
   await waitFor(() => expect(onChanged).toHaveBeenCalledTimes(2));
   expect(names("1일차")).toEqual(["1감천문화마을", "2흰여울문화마을", "3부산역"]);
-  expect(screen.getByRole("status")).toBeEmptyDOMElement();
+  expect(screen.getAllByRole("status").at(-1)).toBeEmptyDOMElement();
 });
 
 test("둘 다 실패하면 마지막에 놓으려던 자리로 다시 옮긴다", async () => {
@@ -244,7 +247,7 @@ test("일정에서 빼면 묻지 않고 바로 빠지고, 초점은 옆 카드�
 test("날짜 미정 칸의 마지막 하나를 빼면 칸이 숨는다", async () => {
   render(<Screen items={[...first, item(5, null, 0, 4)]} />);
   accept({ undoId: 303, version: 2 });
-  await userEvent.click(within(screen.getByRole("region", { name: "날짜 미정" })).getByRole("button"));
+  await userEvent.click(within(screen.getByRole("region", { name: "날짜 미정" })).getByRole("button", { name: /메뉴/ }));
   await press("일정에서 빼기");
   expect(screen.queryByRole("region", { name: "날짜 미정" })).not.toBeInTheDocument();
   expect(await screen.findByText("전포카페거리를 날짜 미정에서 뺐어요. 후보지에는 남아 있어요")).toBeInTheDocument();

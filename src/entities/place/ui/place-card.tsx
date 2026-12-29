@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { cardLook, type CardLook } from "@/shared/ui";
 import type { Place, Tag } from "../model/types";
 import { TagBadge } from "./tag-badge";
 
@@ -7,20 +8,18 @@ type Props = {
   tag?: Tag;
   /** 담은 날. 「1일차, 3일차」 */
   days?: string;
-  /** 지도에서 이곳의 핀을 눌렀다. */
-  chosen?: boolean;
+  look?: CardLook;
+  /** 잡는 손잡이 자리 */
+  grip?: ReactNode;
   /** 메뉴 버튼 자리 */
   menu?: ReactNode;
 };
 
 /** 후보지 카드. */
-export function PlaceCard({ place, tag, days, chosen = false, menu }: Props) {
-  // 한계: 잡는 손잡이는 15번 이슈에서 넣는다.
+export function PlaceCard({ place, tag, days, look = "plain", grip, menu }: Props) {
   return (
-    <li
-      data-place={place.id}
-      className={`flex items-center gap-2 rounded-xl border bg-white px-2 py-3 ${chosen ? "border-navy" : "border-line"}`}
-    >
+    <div className={`flex items-center gap-2 rounded-xl px-2 py-3 ${cardLook(look)}`}>
+      {grip}
       <div className="flex min-w-0 flex-1 flex-col items-start gap-[5px]">
         <p className="w-full truncate text-body font-bold">{place.name}</p>
         {place.address && <p className="w-full truncate text-caption text-ink-soft">{place.address}</p>}
@@ -32,6 +31,6 @@ export function PlaceCard({ place, tag, days, chosen = false, menu }: Props) {
         )}
       </div>
       {menu}
-    </li>
+    </div>
   );
 }

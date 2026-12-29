@@ -1,12 +1,12 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useRef, useState, type Ref } from "react";
+import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import { PlaceCard, type Folder, type Place, type Tag } from "@/entities/place";
-import { dayName, daysText, type PlanItem } from "@/entities/plan-item";
+import { dayName, daysText, type DragCard, type PlanItem } from "@/entities/plan-item";
 import { AddToPlanDialog } from "@/features/add-to-plan";
 import { FolderDialog } from "@/features/create-folder";
-import { MenuButton, type ToastContent } from "@/shared/ui";
+import { GRIP, GripIcon, MenuButton, useGrab, type ToastContent } from "@/shared/ui";
 
 type Props = {
   roomId: number;
@@ -141,8 +141,9 @@ export function PlaceList(props: Props) {
       {shown.length > 0 && (
         <ul aria-label="담은 곳" className="flex flex-col gap-[11px] lg:gap-3">
           {shown.map((place) => (
-            <PlaceCard
+            <PlaceRow
               key={place.id}
+              editable={editable}
               place={place}
               tag={tags.find(({ id }) => id === place.tagId)}
               chosen={place.id === aim?.placeId}
@@ -192,6 +193,32 @@ export function PlaceList(props: Props) {
         />
       )}
     </div>
+  );
+}
+
+type RowProps = { place: Place; tag?: Tag; days: string; chosen: boolean; editable: boolean; menu: ReactNode };
+
+/** 후보지 카드 한 줄. 넓은 화면에서는 끌어서 일정에 담는다. */
+function PlaceRow({ place, tag, days, chosen, editable, menu }: RowProps) {
+  const { card, grip, isDragging } = useGrab(`place-${place.id}`, { placeId: place.id } satisfies DragCard, !editable);
+  // 한계: 좁은 화면에서는 일정이 같이 보이지 않아 손잡이를 숨긴다. 폴더로 끌어 옮기는 36번 이슈에서 보이게 한다
+  return (
+    <li data-place={place.id} {...card} className={editable ? "select-none lg:cursor-grab" : ""}>
+      <PlaceCard
+        place={place}
+        tag={tag}
+        days={days}
+        look={isDragging ? "left" : chosen ? "chosen" : "plain"}
+        grip={
+          editable && (
+            <span {...grip} className={`${GRIP} -mr-2 w-8 max-lg:hidden`}>
+              <GripIcon />
+            </span>
+          )
+        }
+        menu={menu}
+      />
+    </li>
   );
 }
 

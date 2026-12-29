@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { itemsOn, moveItem, type Day, type PlanItem } from "./plan-items";
+import { isMoved, itemsOn, moveItem, nextSpot, type Day, type PlanItem } from "./plan-items";
 
 const item = (id: number, dayNumber: Day, position: number): PlanItem => ({
   id, dayNumber, position, placeId: id, startTime: null, memo: null, createdByNickname: "영희",
@@ -29,4 +29,25 @@ test.each([99, 4])("t39 t67 지워졌거나 다른 날에 있는 항목 앞이�
 
 test("t68 자기 자신 앞이면 그대로다", () => {
   expect(ids(moveItem(items, 2, { dayNumber: 1, beforeItemId: 2 }), 1)).toEqual([1, 2, 3]);
+});
+
+test("제자리에 놓은 것은 옮긴 것이 아니다", () => {
+  expect(isMoved(items, 2, { dayNumber: 1, beforeItemId: 3 })).toBe(false);
+  expect(isMoved(items, 3, { dayNumber: 1, beforeItemId: null })).toBe(false);
+  expect(isMoved(items, 2, { dayNumber: 1, beforeItemId: null })).toBe(true);
+  expect(isMoved(items, 2, { dayNumber: 2, beforeItemId: null })).toBe(true);
+  expect(isMoved(items, 99, { dayNumber: 2, beforeItemId: null })).toBe(false); // 그사이 지워졌다
+});
+
+test.each<[string, number, -1 | 1, unknown]>([
+  ["한 칸 위", 2, -1, { dayNumber: 1, beforeItemId: 1 }],
+  ["한 칸 아래", 1, 1, { dayNumber: 1, beforeItemId: 3 }],
+  ["그날의 맨 끝", 2, 1, { dayNumber: 1, beforeItemId: null }],
+  ["다음 날의 처음", 3, 1, { dayNumber: 2, beforeItemId: 4 }],
+  ["빈 날", 4, 1, { dayNumber: 3, beforeItemId: null }],
+  ["앞날의 맨 끝", 4, -1, { dayNumber: 1, beforeItemId: null }],
+  ["첫날의 위는 날짜 미정", 1, -1, { dayNumber: null, beforeItemId: null }],
+  ["더 갈 곳이 없음", 5, -1, undefined],
+])("키보드로 옮길 자리: %s", (_, id, step, spot) => {
+  expect(nextSpot(items, [null, 1, 2, 3], id, step)).toEqual(spot);
 });

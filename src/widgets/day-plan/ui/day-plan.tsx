@@ -1,22 +1,39 @@
 "use client";
 
+import { useDndMonitor } from "@dnd-kit/core";
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import type { Place, Tag } from "@/entities/place";
-import { DayDialog, dayName, itemsOn, SHOW_ALL, type Day, type PlanFilter, type PlanItem, type Spot } from "@/entities/plan-item";
+import {
+  DayDialog,
+  dayName,
+  isMoved,
+  itemsOn,
+  moveItem,
+  nextSpot,
+  SHOW_ALL,
+  type Day,
+  type DragCard,
+  type PlanFilter,
+  type PlanItem,
+  type Spot,
+} from "@/entities/plan-item";
 import { EditPlanItemDialog } from "@/features/edit-plan-item";
 import { useMovePlanItem } from "@/features/move-plan-item";
 import { useRemovePlanItem } from "@/features/remove-plan-item";
 import { createQueue, dayColor, dayText, withObject, type SaveStatus } from "@/shared/lib";
 import type { ToastContent } from "@/shared/ui";
-import { DayItems } from "./day-items";
+import { aimOf, type Aim } from "../model/aim-at-plan";
 import { filterNote } from "../model/filter-note";
+import { DayItems } from "./day-items";
+import { DaySection, Slot, UndecidedBar } from "./drop-zones";
 
 type Props = {
   roomId: number;
   /** 회의실 상태의 버전 */
   version: number;
   dates: string[];
+  /** 번호가 0보다 작은 것은 담는 중이다. */
   items: PlanItem[];
   places: Place[];
   tags: Tag[];
@@ -34,7 +51,10 @@ type Props = {
   onChanged: () => void;
 };
 
-/** 날짜 칸과 날짜 미정 칸. 기간을 정한 회의실에서는 날짜 미정 칸이 비어 있으면 숨긴다 (F-PLAN-05). */
+/**
+ * 날짜 칸과 날짜 미정 칸. 기간을 정한 회의실에서는 날짜 미정 칸이 비어 있으면 숨긴다 (F-PLAN-05).
+ * 카드를 끌어다 놓을 수 있게 DndContext 안에 그린다.
+ */
 export function DayPlan(props: Props) {
   const { roomId, version, dates, places, tags, day, filter = SHOW_ALL, aim, editable } = props;
   const { onPickDay, onToast, onSaveStatus, onChanged } = props;
@@ -43,6 +63,8 @@ export function DayPlan(props: Props) {
   const [leaving, setLeaving] = useState<number>(); // 다른 날로 옮기려고 고른 항목
   const [editing, setEditing] = useState<{ item: PlanItem; name: string }>(); // 시각과 메모를 적는 항목. 열 때의 것
   const [editStatus, setEditStatus] = useState<SaveStatus>("idle");
+  const [drag, setDrag] = useState<{ card: DragCard; aim?: Aim }>(); // 마우스나 손가락으로 끌고 있는 카드
+  const [lift, setLift] = useState<{ itemId: number; spot?: Spot }>(); // 키보드로 옮기고 있는 항목
   const [inOrder] = useState(createQueue); // 옮기고 빼는 것을 누른 차례대로 저장한다
   const removed = useRef(new Set<number>());
   const { items: moved, moving, move } = useMovePlanItem({ roomId, items: props.items, version, inOrder, onChanged });
@@ -83,7 +105,34 @@ export function DayPlan(props: Props) {
       setLeaving(undefined);
       save(...moved);
     });
-    list.current?.querySelector<HTMLElement>(`[data-item="${moved[0]}"] button`)?.focus();
+    list.current?.querySelector<HTMLElement>(`[data-item="${moved[0]}"] [aria-haspopup]`)?.focus();
+  }
+
+  useDndMonitor({
+    onDragStart: ({ active }) => setDrag({ card: active.data.current as DragCard }),
+    onDragMove: (event) => {
+      const aim = aimOf(event);
+      setDrag((now) => (now && !isSame(now.aim, aim) ? { ...now, aim } : now));
+    },
+    onDragCancel: () => setDrag(undefined),
+    onDragEnd: (event) => {
+      setDrag(undefined);
+      const aim = aimOf(event);
+      const id = drag?.card.item?.id;
+      if (editable && aim && id) saveIfMoved(id, aim);
+    },
+  });
+
+  function saveIfMoved(itemId: number, { dayNumber, beforeItemId }: Spot) {
+    if (isMoved(items, itemId, { dayNumber, beforeItemId })) save(itemId, { dayNumber, beforeItemId });
+  }
+
+  /** 다른 날로 가면 카드를 새로 그리므로 초점을 다시 준다. */
+  function keepFocus(itemId: number, change: () => void) {
+    flushSync(change);
+    const card = list.current?.querySelector(`[data-item="${itemId}"]`);
+    card?.querySelector<HTMLElement>("[data-grip]")?.focus();
+    card?.scrollIntoView({ block: "nearest" });
   }
 
   /** 묻지 않고 바로 뺀다 (F-PLAN-04). */
@@ -102,7 +151,7 @@ export function DayPlan(props: Props) {
       done = remove(id);
     });
     // 누른 버튼이 사라졌으니 옆 카드로, 남은 카드가 없으면 날 이름으로 초점을 옮긴다
-    const beside = section?.isConnected && section.querySelector<HTMLElement>(next ? `[data-item="${next.id}"] button` : "h3 button");
+    const beside = section?.isConnected && section.querySelector<HTMLElement>(next ? `[data-item="${next.id}"] [aria-haspopup]` : "h3 button");
     // 태그로 골라 보다가 그날의 마지막을 빼면 날이 통째로 숨는다. 그때는 남은 것 가운데 첫 버튼으로 간다
     (beside || list.current?.querySelector<HTMLElement>("section button"))?.focus();
 
@@ -112,10 +161,25 @@ export function DayPlan(props: Props) {
     onToast({ text: "일정에서 빼지 못했어요", onRetry: () => takeOut(item) });
   }
 
+  /** 화면 읽기 프로그램이 읽을 자리. 「태종대, 1일차 2번」 */
+  function whereIs(itemId: number) {
+    const item = shown.find(({ id }) => id === itemId)!;
+    return `${nameOf(item)}, ${dayName(item.dayNumber)} ${itemsOn(shown, item.dayNumber).indexOf(item) + 1}번`;
+  }
+
   const nameOf = (item: PlanItem) => places.find(({ id }) => id === item.placeId)?.name ?? "";
+  const lifted = editable ? lift && items.find(({ id }) => id === lift.itemId) : undefined; // 그사이 지워지면 옮기기도 끝난다
+  const shown = lifted && lift?.spot ? moveItem(items, lifted.id, lift.spot) : items;
+  const isLifted = lifted !== undefined;
+  useEffect(() => {
+    if (!isLifted) return;
+    onToast({ text: "↑ ↓ 로 옮기고, 스페이스로 놓아요. 그만두려면 Esc", stays: true });
+    return () => onToast(undefined);
+  }, [isLifted, onToast]);
+
   const tag = tags.find(({ id }) => id === filter.tagId);
-  const matching = (day: Day) =>
-    itemsOn(items, day).filter(({ placeId }) => !tag || places.some(({ id, tagId }) => id === placeId && tagId === tag.id));
+  const isShown = ({ placeId }: PlanItem) => !tag || places.some(({ id, tagId }) => id === placeId && tagId === tag.id);
+  const matching = (day: Day) => itemsOn(shown, day).filter(isShown);
   const undecided = filter.day === "all" || filter.day === null ? matching(null) : [];
   const days = dates.map((_, index) => index + 1).filter((day) => filter.day === "all" || filter.day === day);
   const shownDays = tag ? days.filter((day) => matching(day).length > 0) : days; // 태그로 고르면 빈 날은 숨긴다
@@ -126,113 +190,146 @@ export function DayPlan(props: Props) {
   const canStay = editable || editStatus === "saving" || editStatus === "failed";
   const left = editable && items.find(({ id }) => id === leaving); // 그사이 지워지면 창도 닫힌다
 
+  const keyMove = {
+    itemId: lifted?.id,
+    onLift: (itemId: number) => setLift({ itemId }),
+    onStep: (step: -1 | 1) => {
+      const stops = filter.day === "all" ? [null, ...shownDays] : [filter.day];
+      const spot = nextSpot(shown.filter((item) => item.id > 0 && isShown(item)), stops, lift!.itemId, step);
+      if (spot) keepFocus(lift!.itemId, () => setLift({ itemId: lift!.itemId, spot }));
+    },
+    onPut: () => {
+      setLift(undefined);
+      if (lift?.spot) saveIfMoved(lift.itemId, lift.spot);
+    },
+    onQuit: () => keepFocus(lift!.itemId, () => setLift(undefined)),
+    onLeave: () => setLift(undefined),
+  };
+  const slotOn = (day: Day) =>
+    drag?.aim && !drag.aim.atBottom && drag.aim.dayNumber === day
+      ? { beforeItemId: drag.aim.beforeItemId, draggedId: drag.card.item?.id }
+      : undefined;
+
   const shared = {
     places,
     tags,
     chosenItem,
     tagId: tag?.id,
     editable,
+    keyMove,
     onLeave: dates.length > 0 ? setLeaving : undefined,
     onEdit: (item: PlanItem) => setEditing({ item, name: nameOf(item) }),
     onRemove: takeOut,
   };
 
   return (
-    <div ref={list} className="flex flex-col gap-3.5">
-      {dates.length === 0 && (
-        <p className="rounded-[13px] bg-navy-soft p-[15px] text-label font-bold text-navy">
-          여행 날짜를 정하면 날짜 칸이 생겨요
-        </p>
-      )}
-      {((dates.length === 0 && !tag) || undecided.length > 0) && (
-        <section aria-label="날짜 미정" className="flex flex-col gap-1.5">
-          <h3 className="flex h-[34px] items-center gap-2 text-card font-bold">
-            <Dot color="var(--color-undecided)" />
-            날짜 미정
-            {undecided.length > 0 && (
-              <span className="text-label font-normal text-ink-soft">
-                {dates.length > 0 ? `${undecided.length}곳 남았어요` : "날짜를 정하면 옮겨 주세요"}
-              </span>
-            )}
-          </h3>
-          {undecided.length === 0 ? (
-            <EmptyBox>언제 갈지 못 정한 곳은 여기에</EmptyBox>
-          ) : (
-            <DayItems
-              {...shared}
-              day={null}
-              items={itemsOn(items, null)}
-              onMove={(itemId, beforeItemId) => saveAndFollow(itemId, { dayNumber: null, beforeItemId })}
-            />
-          )}
-        </section>
-      )}
-      {shownDays.map((number) => {
-        const chosen = number === day;
-        const here = itemsOn(items, number);
-        return (
-          <section
-            key={number}
-            aria-label={dayName(number)}
-            className={`-mx-2 -mt-1.5 -mb-2 flex flex-col gap-1.5 rounded-[14px] px-2 pt-1.5 pb-2 ${chosen ? "bg-navy-soft" : ""}`}
-          >
-            <h3>
-              <button
-                type="button"
-                aria-pressed={chosen}
-                onClick={() => onPickDay(number)}
-                className="flex h-[34px] w-full cursor-pointer scroll-mt-4 items-center gap-2 rounded-lg text-card font-bold focus-visible:outline-2 focus-visible:outline-navy"
-              >
-                <Dot color={dayColor(number)} />
-                {dayName(number)} <span className="text-label font-normal text-ink-soft">{dayText(dates[number - 1])}</span>
-              </button>
+    <>
+      <p aria-live="assertive" className="sr-only">
+        {lifted && whereIs(lifted.id)}
+      </p>
+      <div ref={list} data-plan-column className="flex h-full flex-col gap-3.5 overflow-y-auto px-4 pt-[18px] pb-10">
+        <h2 id="plan-title" className="flex min-h-[34px] shrink-0 items-center text-panel font-bold max-lg:sr-only">
+          일정
+        </h2>
+        {dates.length === 0 && (
+          <p className="rounded-[13px] bg-navy-soft p-[15px] text-label font-bold text-navy">
+            여행 날짜를 정하면 날짜 칸이 생겨요
+          </p>
+        )}
+        {((dates.length === 0 && !tag) || undecided.length > 0) && (
+          <DaySection day={null} className="flex flex-col gap-1.5">
+            <h3 className="flex h-[34px] items-center gap-2 text-card font-bold">
+              <Dot color="var(--color-undecided)" />
+              날짜 미정
+              {undecided.length > 0 && (
+                <span className="text-label font-normal text-ink-soft">
+                  {dates.length > 0 ? `${undecided.length}곳 남았어요` : "날짜를 정하면 옮겨 주세요"}
+                </span>
+              )}
             </h3>
-            {here.length === 0 ? (
-              <EmptyBox>아직 담은 곳이 없어요</EmptyBox>
+            {undecided.length === 0 ? (
+              <EmptyBox aimed={slotOn(null) !== undefined}>언제 갈지 못 정한 곳은 여기에</EmptyBox>
             ) : (
               <DayItems
                 {...shared}
-                day={number}
-                items={here}
-                onMove={(itemId, beforeItemId) => saveAndFollow(itemId, { dayNumber: number, beforeItemId })}
+                day={null}
+                items={itemsOn(shown, null)}
+                slot={slotOn(null)}
+                onMove={(itemId, beforeItemId) => saveAndFollow(itemId, { dayNumber: null, beforeItemId })}
               />
             )}
-          </section>
-        );
-      })}
+          </DaySection>
+        )}
+        {shownDays.map((number) => {
+          const chosen = number === day;
+          const here = itemsOn(shown, number);
+          return (
+            <DaySection
+              key={number}
+              day={number}
+              className={`-mx-2 -mt-1.5 -mb-2 flex flex-col gap-1.5 rounded-[14px] px-2 pt-1.5 pb-2 ${chosen ? "bg-navy-soft" : ""}`}
+            >
+              <h3>
+                <button
+                  type="button"
+                  aria-pressed={chosen}
+                  onClick={() => onPickDay(number)}
+                  className="flex h-[34px] w-full cursor-pointer scroll-mt-4 items-center gap-2 rounded-lg text-card font-bold focus-visible:outline-2 focus-visible:outline-navy"
+                >
+                  <Dot color={dayColor(number)} />
+                  {dayName(number)} <span className="text-label font-normal text-ink-soft">{dayText(dates[number - 1])}</span>
+                </button>
+              </h3>
+              {here.length === 0 ? (
+                <EmptyBox aimed={slotOn(number) !== undefined}>아직 담은 곳이 없어요</EmptyBox>
+              ) : (
+                <DayItems
+                  {...shared}
+                  day={number}
+                  items={here}
+                  slot={slotOn(number)}
+                  onMove={(itemId, beforeItemId) => saveAndFollow(itemId, { dayNumber: number, beforeItemId })}
+                />
+              )}
+            </DaySection>
+          );
+        })}
 
-      {note && <p className="text-caption text-ink-soft">{note}</p>}
+        {note && <p className="text-caption text-ink-soft">{note}</p>}
+        {drag && dates.length > 0 && <div className="h-12 shrink-0" />}
 
-      {editing && canStay && (
-        <EditPlanItemDialog
-          key={editing.item.id}
-          roomId={roomId}
-          version={version}
-          item={edited ?? editing.item}
-          name={editing.name}
-          when={editedDay === null || !dates[editedDay - 1] ? dayName(editedDay) : `${dayName(editedDay)} · ${dayText(dates[editedDay - 1])}`}
-          gone={!edited}
-          onStatus={setEditStatus}
-          onChanged={onChanged}
-          onRemove={() => takeOut(edited ?? editing.item)}
-          onClose={() => setEditing(undefined)}
-        />
-      )}
-      {left && (
-        <DayDialog
-          title="어느 날로 옮길까요?"
-          detail={nameOf(left)}
-          dates={dates}
-          items={items}
-          without={left.dayNumber}
-          action={(day) => `${to(day)} 옮기기`}
-          onPick={(day) =>
-            saveAndFollow(left.id, { dayNumber: day, beforeItemId: null }, `${nameOf(left)} · ${dayName(day)}${to(day)} 옮겼어요`)
-          }
-          onClose={() => setLeaving(undefined)}
-        />
-      )}
-    </div>
+        {editing && canStay && (
+          <EditPlanItemDialog
+            key={editing.item.id}
+            roomId={roomId}
+            version={version}
+            item={edited ?? editing.item}
+            name={editing.name}
+            when={editedDay === null || !dates[editedDay - 1] ? dayName(editedDay) : `${dayName(editedDay)} · ${dayText(dates[editedDay - 1])}`}
+            gone={!edited}
+            onStatus={setEditStatus}
+            onChanged={onChanged}
+            onRemove={() => takeOut(edited ?? editing.item)}
+            onClose={() => setEditing(undefined)}
+          />
+        )}
+        {left && (
+          <DayDialog
+            title="어느 날로 옮길까요?"
+            detail={nameOf(left)}
+            dates={dates}
+            items={items}
+            without={left.dayNumber}
+            action={(day) => `${to(day)} 옮기기`}
+            onPick={(day) =>
+              saveAndFollow(left.id, { dayNumber: day, beforeItemId: null }, `${nameOf(left)} · ${dayName(day)}${to(day)} 옮겼어요`)
+            }
+            onClose={() => setLeaving(undefined)}
+          />
+        )}
+      </div>
+      {drag && dates.length > 0 && <UndecidedBar aimed={drag.aim?.atBottom === true} />}
+    </>
   );
 }
 
@@ -243,8 +340,15 @@ const Dot = ({ color }: { color: string }) => (
   <span className="size-3 shrink-0 rounded-md" style={{ backgroundColor: color }} />
 );
 
-const EmptyBox = ({ children }: { children: ReactNode }) => (
-  <p className="flex h-[74px] items-center justify-center rounded-xl border border-dashed border-ink-faint/50 bg-white text-label text-ink-soft">
-    {children}
-  </p>
-);
+const isSame = (a?: Aim, b?: Aim) =>
+  a?.dayNumber === b?.dayNumber && a?.beforeItemId === b?.beforeItemId && a?.atBottom === b?.atBottom;
+
+/** 비어 있는 날. `aimed`면 끌고 있는 카드를 놓을 자리가 된다. */
+const EmptyBox = ({ aimed, children }: { aimed: boolean; children: ReactNode }) =>
+  aimed ? (
+    <Slot height="h-[74px]">여기에 놓으면 1번이 돼요</Slot>
+  ) : (
+    <p className="flex h-[74px] items-center justify-center rounded-xl border border-dashed border-ink-faint/50 bg-white text-label text-ink-soft">
+      {children}
+    </p>
+  );
