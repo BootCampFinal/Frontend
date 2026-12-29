@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
+import { flushSync } from "react-dom";
 import { PlaceCard, type Folder, type Place, type Tag } from "@/entities/place";
 import { dayName, daysText, type DragCard, type PlanItem } from "@/entities/plan-item";
 import { AddToPlanDialog } from "@/features/add-to-plan";
@@ -31,6 +32,8 @@ type Props = {
   /** 지도에 직접 핀을 찍으러 간다. */
   onPin: () => void;
   pinButton: Ref<HTMLButtonElement>;
+  /** 묻지 않고 바로 지운다. 부르자마자 `places`에서 빠져야 한다. */
+  onDelete: (place: Place) => void;
   onToast: (toast?: ToastContent) => void;
   /** 폴더를 바꾸거나 날짜에 담았다. 회의실 상태를 다시 받아야 한다. */
   onChanged: () => void;
@@ -39,7 +42,7 @@ type Props = {
 /** 후보지 칸. 폴더를 고르면 그 폴더에 담은 곳만 보인다. */
 export function PlaceList(props: Props) {
   const { roomId, folders, tags, places, filtered, note, aim, dates, planItems, editable, backFromSearch } = props;
-  const { onSearch, pinning, onPin, pinButton, onToast, onChanged } = props;
+  const { onSearch, pinning, onPin, pinButton, onDelete, onToast, onChanged } = props;
   const list = useRef<HTMLDivElement>(null);
   const [picked, setPicked] = useState<number>();
   const [dialog, setDialog] = useState<{ folder?: Folder }>(); // folder가 있으면 이름 바꾸기, 없으면 새 폴더
@@ -58,6 +61,14 @@ export function PlaceList(props: Props) {
   useEffect(() => {
     if (aim) list.current?.querySelector(`[data-place="${aim.placeId}"]`)?.scrollIntoView({ block: "nearest" });
   }, [aim]);
+
+  /** 누른 카드가 사라지므로 옆 카드로, 남은 카드가 없으면 첫 버튼으로 초점을 옮긴다. */
+  function deleteAndFocus(place: Place) {
+    const index = shown.indexOf(place);
+    const next = shown[index + 1] ?? shown[index - 1];
+    flushSync(() => onDelete(place));
+    list.current?.querySelector<HTMLElement>(next ? `[data-place="${next.id}"] [aria-haspopup]` : "button")?.focus();
+  }
 
   const planned = editable && places.find(({ id }) => id === planning); // 그사이 지워지면 창도 닫힌다
 
@@ -149,13 +160,22 @@ export function PlaceList(props: Props) {
               chosen={place.id === aim?.placeId}
               days={daysText(planItems, place.id)}
               menu={
-                // 한계: 폴더 옮기기, 지도에서 보기, 고치기, 지우기는 그 이슈에서 이 메뉴에 넣는다.
+                // 한계: 폴더 옮기기, 지도에서 보기, 고치기는 그 이슈에서 이 메뉴에 넣는다.
                 editable && (
                   <MenuButton
                     label={`${place.name} 메뉴`}
                     side="right"
                     below={60}
-                    items={[{ label: "날짜에 담기", icon: "calendar-navy", onPick: () => setPlanning(place.id) }]}
+                    items={[
+                      { label: "날짜에 담기", icon: "calendar-navy", onPick: () => setPlanning(place.id) },
+                      {
+                        label: "지우기",
+                        icon: "trash",
+                        detail: planItems.some(({ placeId }) => placeId === place.id) ? "일정에서도 함께 빠져요" : undefined,
+                        danger: true,
+                        onPick: () => deleteAndFocus(place),
+                      },
+                    ]}
                     className="-my-3 -mr-[9px] -ml-2 w-9"
                   />
                 )

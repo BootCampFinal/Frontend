@@ -12,6 +12,7 @@ const onChanged = vi.fn();
 const onToast = vi.fn();
 const onFound = vi.fn();
 const onPin = vi.fn();
+const onDelete = vi.fn();
 
 beforeEach(() => {
   server.mockReset();
@@ -75,6 +76,28 @@ test("t29 그사이 다른 일행이 담았으면 「담은 곳」으로 바뀐�
   expect(await screen.findByRole("button", { name: "협재해수욕장 담은 곳" })).toBeInTheDocument();
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   expect(onChanged).toHaveBeenCalledOnce();
+});
+
+test.each([
+  ["찾기 전에 담은 곳", true],
+  ["찾은 뒤에 담은 곳", false],
+])("후보지에서 지우면 「담은 곳」이 없어지고 다시 담을 수 있다: %s", async (_, before) => {
+  const props = { roomId: 7, folders: [basic, sea], onBack: vi.fn(), onPin, onFound, onChanged };
+  const inRoom = [place(1, "협재해수욕장", 11)];
+  const view = render(<PlaceSearch {...props} places={before ? inRoom : []} />);
+  accept({ items: [found(1, "협재해수욕장", before)], hasNext: false });
+  await type("협재");
+  if (!before) {
+    accept({ id: 31, version: 2 });
+    await userEvent.click(await screen.findByRole("button", { name: "협재해수욕장 담기" }));
+    view.rerender(<PlaceSearch {...props} places={inRoom} />);
+  }
+  expect(await screen.findByRole("button", { name: "협재해수욕장 담은 곳" })).toBeInTheDocument();
+  view.rerender(<PlaceSearch {...props} places={[]} />);
+  accept({ id: 32, version: 4 });
+  await userEvent.click(screen.getByRole("button", { name: "협재해수욕장 담기" }));
+  expect(await screen.findByRole("button", { name: "협재해수욕장 담은 곳" })).toBeInTheDocument();
+  expect(sentBody()).toEqual({ type: "PUBLIC", publicPlaceId: 1, folderId: 11 });
 });
 
 test("담지 못하면 알리고, 다시 담을 수 있다", async () => {
@@ -163,7 +186,7 @@ test("t76 띄어쓰기와 기호만 적으면 찾지 않고, 지우면 결과도
 const places = [place(1, "협재해수욕장", 12), place(2, "새별오름", 11, 26)];
 
 function openList(changed: Partial<Parameters<typeof PlaceList>[0]> = {}) {
-  const props = { roomId: 7, folders: [basic, sea], tags, places, dates: [], planItems: [], editable: true, backFromSearch: false, onSearch: vi.fn(), pinning: false, onPin, pinButton: null, onToast, onChanged };
+  const props = { roomId: 7, folders: [basic, sea], tags, places, dates: [], planItems: [], editable: true, backFromSearch: false, onSearch: vi.fn(), pinning: false, onPin, pinButton: null, onDelete, onToast, onChanged };
   return render(<PlaceList {...props} {...changed} />);
 }
 const cards = () => screen.queryAllByRole("listitem").map((card) => card.textContent);
@@ -201,7 +224,7 @@ test("폴더를 만들면 그 폴더가 골라진다", async () => {
   expect(sentBody()).toEqual({ name: "바다" });
   expect(onChanged).toHaveBeenCalledOnce();
   rerender(
-    <PlaceList roomId={7} folders={[basic, sea]} tags={tags} places={places} dates={[]} planItems={[]} editable backFromSearch={false} onSearch={vi.fn()} pinning={false} onPin={onPin} pinButton={null} onToast={onToast} onChanged={onChanged} />,
+    <PlaceList roomId={7} folders={[basic, sea]} tags={tags} places={places} dates={[]} planItems={[]} editable backFromSearch={false} onSearch={vi.fn()} pinning={false} onPin={onPin} pinButton={null} onDelete={onDelete} onToast={onToast} onChanged={onChanged} />,
   );
   expect(screen.getByRole("button", { name: "바다", pressed: true })).toBeInTheDocument();
 });

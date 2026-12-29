@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useRef, useState, type ReactNode } from "react";
 import { filterText, isShown, SHOW_ALL, type PlanFilter } from "@/entities/plan-item";
 import { canEdit, type RoomState } from "@/entities/room";
+import { useDeletePlace } from "@/features/delete-place";
 import type { FoundPlace } from "@/features/search-place";
 import { firstDay, tripDates, tripText, type SaveStatus } from "@/shared/lib";
 import { PrimaryButton, SaveSign, Toast, type ToastContent } from "@/shared/ui";
@@ -19,7 +20,7 @@ type Props = { state: RoomState; justCreated: boolean; onReload: () => void };
 
 /** 불러온 회의실. 넓은 화면은 세 칸을 나란히, 좁은 화면은 하나씩 보여 준다. */
 export function OpenRoom({ state, justCreated, onReload }: Props) {
-  const { room, folders, tags, places, planItems, members, myMemberId } = state;
+  const { room, folders, tags, members, myMemberId } = state;
   const editable = canEdit(state);
   const owner = members.some(({ id, role }) => id === myMemberId && role === "OWNER");
   // 방장이 만든 직후의 주소를 그대로 보내면 다른 일행도 연다
@@ -35,8 +36,9 @@ export function OpenRoom({ state, justCreated, onReload }: Props) {
   const [toast, setToast] = useState<ToastContent>();
   const [saveStatus, setSaveStatus] = useState<SaveStatus>("idle");
   const dates = tripDates(room);
-  const { items, saving, drop } = useDropPlace({ state, onToast: setToast, onChanged: onReload });
-  const shownStatus = saving && saveStatus !== "failed" ? "saving" : saveStatus;
+  const { places, planItems, deleting, remove } = useDeletePlace({ state, onToast: setToast, onChanged: onReload });
+  const { items, saving, drop } = useDropPlace({ state: { ...state, places, planItems }, onToast: setToast, onChanged: onReload });
+  const shownStatus = (saving || deleting) && saveStatus !== "failed" ? "saving" : saveStatus;
   // 다른 사람이 기간을 줄여 고른 날이 없어지면 마지막 날을 고른다
   const day = Math.min(picked ?? firstDay(dates), dates.length);
 
@@ -183,6 +185,7 @@ export function OpenRoom({ state, justCreated, onReload }: Props) {
                 pinning={pinning}
                 onPin={startPin}
                 pinButton={pinButton}
+                onDelete={remove}
                 onToast={setToast}
                 onChanged={onReload}
               />

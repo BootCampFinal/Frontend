@@ -9,6 +9,8 @@ const EDGE = 8; // 화면 가장자리와 띄우는 거리
 export type MenuItem = {
   label: string;
   icon: string;
+  /** 누르기 전에 알아야 할 것. 이름 아래에 작게 보인다. */
+  detail?: string;
   /** 지우거나 빼는 것은 빨간 글자로 보인다. */
   danger?: boolean;
   onPick: () => void;
@@ -33,7 +35,7 @@ export function MenuButton({ label, items, side, below, className = "" }: Props)
   function open() {
     const { left, top, width, height } = button.current!.getBoundingClientRect();
     const x = left + width / 2;
-    const tall = items.length * 44 + 14;
+    const tall = items.reduce((sum, { detail }) => sum + (detail ? 62 : 44), 14);
     setPlace({
       left: within(side === "right" ? x + 2 : x + 6 - WIDTH, innerWidth - WIDTH),
       top: within(top + height / 2 + below, innerHeight - tall),
@@ -82,7 +84,7 @@ function Menu({ label, items, place, onClose }: MenuProps) {
       className="fixed m-0 max-h-none max-w-none rounded-[14px] border border-line bg-white p-1.5 text-ink shadow-menu backdrop:bg-transparent"
       style={{ ...place, width: WIDTH }}
     >
-      {items.map(({ label, icon, danger, onPick }) => (
+      {items.map(({ label, icon, detail, danger, onPick }) => (
         <button
           key={label}
           type="button"
@@ -90,10 +92,13 @@ function Menu({ label, items, place, onClose }: MenuProps) {
             onClose();
             onPick();
           }}
-          className={`flex h-11 w-full cursor-pointer items-center gap-[11px] rounded-[9px] px-3 text-label font-bold hover:bg-navy-soft focus-visible:bg-navy-soft focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-navy ${danger ? "text-danger" : ""}`}
+          className={`flex w-full cursor-pointer items-center gap-[11px] rounded-[9px] px-3 text-left text-label font-bold hover:bg-navy-soft focus-visible:bg-navy-soft focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-navy ${detail ? "h-[62px]" : "h-11"} ${danger ? "text-danger" : ""}`}
         >
           <Image src={`/images/icons/${icon}.svg`} alt="" width={18} height={18} />
-          {label}
+          <span>
+            {label}
+            {detail && <span className="block text-caption font-normal text-ink-soft">{detail}</span>}
+          </span>
         </button>
       ))}
     </dialog>
