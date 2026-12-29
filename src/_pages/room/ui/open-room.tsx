@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useRef, useState, type ReactNode } from "react";
 import { filterText, isShown, SHOW_ALL, type PlanFilter } from "@/entities/plan-item";
 import { canEdit, type RoomState } from "@/entities/room";
+import { RequestEditButton, useRequestEdit } from "@/features/request-edit";
 import type { FoundPlace } from "@/features/search-place";
 import { firstDay, tripDates, tripText, type SaveStatus } from "@/shared/lib";
 import { PrimaryButton, SaveSign, Toast, type ToastContent } from "@/shared/ui";
@@ -19,11 +20,11 @@ type Props = { state: RoomState; justCreated: boolean; onReload: () => void };
 
 /** 불러온 회의실. 넓은 화면은 세 칸을 나란히, 좁은 화면은 하나씩 보여 준다. */
 export function OpenRoom({ state, justCreated, onReload }: Props) {
-  const { room, folders, tags, places, planItems, members, myMemberId } = state;
+  const { room, folders, tags, places, planItems, members, myMemberId, editRequests } = state;
   const editable = canEdit(state);
-  const owner = members.some(({ id, role }) => id === myMemberId && role === "OWNER");
+  const owner = members.find(({ role }) => role === "OWNER");
   // 방장이 만든 직후의 주소를 그대로 보내면 다른 일행도 연다
-  const [dialog, setDialog] = useState(justCreated && owner ? "created" : "none");
+  const [dialog, setDialog] = useState(justCreated && owner?.id === myMemberId ? "created" : "none");
   const [view, setView] = useState<View>("plan");
   const [search, setSearch] = useState<"never" | "open" | "closed">("never");
   const [found, setFound] = useState<FoundPlace[]>([]);
@@ -34,6 +35,7 @@ export function OpenRoom({ state, justCreated, onReload }: Props) {
   const pinButton = useRef<HTMLButtonElement>(null);
   const [toast, setToast] = useState<ToastContent>();
   const [saveStatus, setSaveStatus] = useState<SaveStatus>("idle");
+  const asking = useRequestEdit({ roomId: room.id, editable, owner: owner?.nickname, onToast: setToast });
   const dates = tripDates(room);
   const { items, saving, drop } = useDropPlace({ state, onToast: setToast, onChanged: onReload });
   const shownStatus = saving && saveStatus !== "failed" ? "saving" : saveStatus;
@@ -127,12 +129,20 @@ export function OpenRoom({ state, justCreated, onReload }: Props) {
         <div className="ml-2 shrink-0 lg:ml-auto">
           <OnlineMembers {...state} />
         </div>
+        {!editable && <RequestEditButton asking={asking} className="h-11 max-lg:hidden" />}
         <PrimaryButton
           icon="link"
           onClick={openInvite}
-          className="ml-2.5 h-11 max-lg:w-11 max-lg:gap-0 max-lg:px-0 lg:ml-0 max-lg:[&>img]:size-5"
+          className={`relative ml-2.5 h-11 max-lg:w-11 max-lg:gap-0 max-lg:px-0 lg:ml-0 max-lg:[&>img]:size-5 ${editable ? "" : "lg:w-11 lg:gap-0 lg:px-0 lg:[&>img]:size-5"}`}
         >
-          <span className="max-lg:sr-only">초대하기</span>
+          <span className={editable ? "max-lg:sr-only" : "sr-only"}>초대하기</span>
+          {editRequests.length > 0 && (
+            <span className="absolute -top-2 -right-2 flex h-[22px] min-w-[22px] items-center justify-center rounded-full bg-danger px-1 text-caption font-bold text-white ring-2 ring-white">
+              <span className="sr-only">, 편집 권한 요청 </span>
+              {editRequests.length}
+              <span className="sr-only">개</span>
+            </span>
+          )}
         </PrimaryButton>
       </header>
 
@@ -240,13 +250,22 @@ export function OpenRoom({ state, justCreated, onReload }: Props) {
         </CardDrag>
       </main>
 
-      <Toast toast={toast} onToast={setToast} />
+      {/* 좁은 화면에서는 알림이 아래의 요청 칸을 가리지 않게 그 위로 올린다. translate를 쓰면 안의 fixed가 이 자리를 기준으로 놓인다 */}
+      <div className={editable ? "" : "max-lg:translate-y-5"}>
+        <Toast toast={toast} onToast={setToast} />
+      </div>
+      {!editable && (
+        <div className="shrink-0 border-t border-line bg-white px-4 pt-3.5 pb-11 lg:hidden">
+          <RequestEditButton asking={asking} className="h-[54px] w-full" />
+        </div>
+      )}
       {dialog === "created" && <CreatedDialog room={room} onClose={closeCreated} />}
       {dialog === "invite" && (
         <InviteDialog
           roomId={room.id}
           version={state.version}
           members={members}
+          editRequests={editRequests}
           myMemberId={myMemberId}
           onClose={() => setDialog("none")}
           onlineMemberIds={state.onlineMemberIds}

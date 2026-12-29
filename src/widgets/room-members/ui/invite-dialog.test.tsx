@@ -16,7 +16,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => router }));
 const onClose = vi.fn();
 const onChanged = vi.fn();
 const dialog = (myMemberId = 1, version = 5, now = members) => (
-  <InviteDialog roomId={7} {...{ version, members: now, myMemberId, onlineMemberIds: [1, 2], onClose, onChanged }} />
+  <InviteDialog roomId={7} editRequests={[]} {...{ version, members: now, myMemberId, onlineMemberIds: [1, 2], onClose, onChanged }} />
 );
 const open = (myMemberId = 1) => render(dialog(myMemberId));
 const link = () => screen.findByRole<HTMLInputElement>("textbox", { name: "초대 링크" });
@@ -43,7 +43,7 @@ test("링크를 복사하면 알려 주고, 조금 뒤 다시 복사할 수 있�
   await user.click(button("링크 복사하기"));
   expect(await navigator.clipboard.readText()).toBe("http://localhost:3000/i/Xk3v9Qp2");
   expect(button("복사했어요")).toBeInTheDocument();
-  expect(screen.getByRole("status")).toHaveTextContent("초대 링크를 복사했어요.");
+  expect(screen.getByText("초대 링크를 복사했어요.")).toHaveRole("status");
   act(() => void vi.advanceTimersByTime(2000));
   expect(button("링크 복사하기")).toBeInTheDocument();
 });
