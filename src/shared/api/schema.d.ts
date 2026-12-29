@@ -4,6 +4,22 @@
  */
 
 export interface paths {
+    "/api/rooms/{roomId}/plan-items/{itemId}/position": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["moveItem"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/rooms": {
         parameters: {
             query?: never;
@@ -14,6 +30,22 @@ export interface paths {
         get: operations["getMyRooms"];
         put?: never;
         post: operations["createRoom"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rooms/{roomId}/plan-items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["addItem"];
         delete?: never;
         options?: never;
         head?: never;
@@ -114,6 +146,22 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/rooms/{roomId}/plan-items/{itemId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["removeItem"];
+        options?: never;
+        head?: never;
+        patch: operations["editItem"];
         trace?: never;
     };
     "/api/rooms/{roomId}/link-role": {
@@ -232,17 +280,15 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        CreateRoomRequest: {
-            name: string;
-            description?: string | null;
-            /** Format: date */
-            startDate?: string | null;
-            /** Format: date */
-            endDate?: string | null;
+        MovePlanItemRequest: {
+            /** Format: int32 */
+            dayNumber?: number | null;
+            /** Format: int64 */
+            beforeItemId?: number | null;
         };
-        ApiResponseRoomCreatedView: {
+        ApiResponsePlanItemMovedView: {
             success: boolean;
-            data: components["schemas"]["RoomCreatedView"];
+            data: components["schemas"]["PlanItemMovedView"];
             error: components["schemas"]["ErrorBody"] | null;
         };
         ErrorBody: {
@@ -256,21 +302,39 @@ export interface components {
             field: string;
             reason: string;
         };
+        PlanItemMovedView: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            version: number;
+            skippedFields: string[];
+        };
+        CreateRoomRequest: {
+            name: string;
+            description?: string | null;
+            /** Format: date */
+            startDate?: string | null;
+            /** Format: date */
+            endDate?: string | null;
+        };
+        ApiResponseRoomCreatedView: {
+            success: boolean;
+            data: components["schemas"]["RoomCreatedView"];
+            error: components["schemas"]["ErrorBody"] | null;
+        };
         RoomCreatedView: {
             /** Format: int64 */
             id: number;
             /** Format: int64 */
             version: number;
         };
-        AddPlaceRequest: {
-            type?: string | null;
+        AddPlanItemRequest: {
             /** Format: int64 */
-            publicPlaceId?: number | null;
-            description?: string | null;
+            placeId?: number | null;
+            /** Format: int32 */
+            dayNumber?: number | null;
             /** Format: int64 */
-            tagId?: number | null;
-            /** Format: int64 */
-            folderId?: number | null;
+            beforeItemId?: number | null;
         };
         AddedView: {
             /** Format: int64 */
@@ -282,6 +346,16 @@ export interface components {
             success: boolean;
             data: components["schemas"]["AddedView"];
             error: components["schemas"]["ErrorBody"] | null;
+        };
+        AddPlaceRequest: {
+            type?: string | null;
+            /** Format: int64 */
+            publicPlaceId?: number | null;
+            description?: string | null;
+            /** Format: int64 */
+            tagId?: number | null;
+            /** Format: int64 */
+            folderId?: number | null;
         };
         FolderNameRequest: {
             name?: string | null;
@@ -319,6 +393,22 @@ export interface components {
         LoginRequest: {
             email: string;
             password: string;
+        };
+        EditPlanItemRequest: {
+            startTime?: string | null;
+            memo?: string | null;
+        };
+        ApiResponsePlanItemEditedView: {
+            success: boolean;
+            data: components["schemas"]["PlanItemEditedView"];
+            error: components["schemas"]["ErrorBody"] | null;
+        };
+        PlanItemEditedView: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            version: number;
+            skippedFields: string[];
         };
         ChangeLinkRoleRequest: {
             role: string;
@@ -495,6 +585,17 @@ export interface components {
         InvitePreviewView: {
             roomName: string;
         };
+        ApiResponseRemovedView: {
+            success: boolean;
+            data: components["schemas"]["RemovedView"];
+            error: components["schemas"]["ErrorBody"] | null;
+        };
+        RemovedView: {
+            /** Format: int64 */
+            undoId: number;
+            /** Format: int64 */
+            version: number;
+        };
     };
     responses: never;
     parameters: never;
@@ -504,6 +605,33 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    moveItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                roomId: number;
+                itemId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MovePlanItemRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePlanItemMovedView"];
+                };
+            };
+        };
+    };
     getMyRooms: {
         parameters: {
             query?: never;
@@ -544,6 +672,32 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseRoomCreatedView"];
+                };
+            };
+        };
+    };
+    addItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                roomId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddPlanItemRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseAddedView"];
                 };
             };
         };
@@ -686,6 +840,56 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseUserView"];
+                };
+            };
+        };
+    };
+    removeItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                roomId: number;
+                itemId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseRemovedView"];
+                };
+            };
+        };
+    };
+    editItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                roomId: number;
+                itemId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EditPlanItemRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePlanItemEditedView"];
                 };
             };
         };

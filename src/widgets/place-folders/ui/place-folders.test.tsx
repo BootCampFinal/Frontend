@@ -2,16 +2,19 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
 import type { Folder, Place, Tag } from "@/entities/place";
+import type { PlanItem } from "@/entities/plan-item";
 import type { FoundPlace } from "@/features/search-place";
 import { accept, answer, calls, refuse, sentBody, server } from "@/shared/lib/fake-server";
 import { PlaceList } from "./place-list";
 import { PlaceSearch } from "./place-search";
 
 const onChanged = vi.fn();
+const onToast = vi.fn();
 
 beforeEach(() => {
   server.mockReset();
   onChanged.mockReset();
+  onToast.mockReset();
   localStorage.clear();
   vi.stubGlobal("fetch", server);
 });
@@ -153,7 +156,7 @@ test("t76 띄어쓰기와 기호만 적으면 찾지 않고, 지우면 결과도
 const places = [place(1, "협재해수욕장", 12), place(2, "새별오름", 11, 26)];
 
 function openList(changed: Partial<Parameters<typeof PlaceList>[0]> = {}) {
-  const props = { roomId: 7, folders: [basic, sea], tags, places, editable: true, backFromSearch: false, onSearch: vi.fn(), onChanged };
+  const props = { roomId: 7, folders: [basic, sea], tags, places, dates: [], planItems: [], editable: true, backFromSearch: false, onSearch: vi.fn(), onToast, onChanged };
   return render(<PlaceList {...props} {...changed} />);
 }
 const cards = () => screen.queryAllByRole("listitem").map((card) => card.textContent);
@@ -182,7 +185,7 @@ test("폴더를 만들면 그 폴더가 골라진다", async () => {
   expect(sentBody()).toEqual({ name: "바다" });
   expect(onChanged).toHaveBeenCalledOnce();
   rerender(
-    <PlaceList roomId={7} folders={[basic, sea]} tags={tags} places={places} editable backFromSearch={false} onSearch={vi.fn()} onChanged={onChanged} />,
+    <PlaceList roomId={7} folders={[basic, sea]} tags={tags} places={places} dates={[]} planItems={[]} editable backFromSearch={false} onSearch={vi.fn()} onToast={onToast} onChanged={onChanged} />,
   );
   expect(screen.getByRole("button", { name: "바다", pressed: true })).toBeInTheDocument();
 });
@@ -224,6 +227,65 @@ test("고른 폴더를 한 번 더 누르면 이름을 바꿀 수 있고, 실패
   await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   expect(calls().at(-1)).toBe("PATCH /api/rooms/7/folders/12");
   expect(sentBody()).toEqual({ name: "서쪽 바다" });
+});
+
+const planItem = (id: number, placeId: number, dayNumber: number | null): PlanItem => ({
+  id, placeId, dayNumber, position: 0, startTime: null, memo: null, createdByNickname: "영희",
+});
+const dates = ["2027-02-06", "2027-02-07", "2027-02-08"];
+
+async function openAdding(changed: Parameters<typeof openList>[0] = {}) {
+  openList({ dates, ...changed });
+  await userEvent.click(screen.getByRole("button", { name: "협재해수욕장 메뉴" }));
+  await userEvent.click(screen.getByRole("button", { name: "날짜에 담기" }));
+  return screen.getByRole("dialog", { name: "어느 날에 담을까요?" });
+}
+const rows = (dialog: HTMLElement) => within(dialog).getAllByRole("radio").map((radio) => radio.closest("label")?.textContent);
+
+test("담은 날이 배지로 보이고, 같은 날에 두 번 담아도 한 번만 적힌다 (T-37)", () => {
+  openList({ dates, planItems: [planItem(41, 1, 3), planItem(42, 1, null), planItem(43, 1, 1), planItem(44, 1, 1)] });
+  expect(cards()).toEqual(["협재해수욕장제주시 애월읍명소1일차, 3일차, 날짜 미정", "새별오름제주시 애월읍야경"]);
+});
+
+test("날을 골라 그날의 맨 끝에 담고 알린다", async () => {
+  const dialog = await openAdding({ planItems: [planItem(41, 2, 1)] });
+  expect(dialog).toHaveTextContent("협재해수욕장 · 여러 날에 담아도 돼요");
+  expect(rows(dialog)).toEqual(["1일차2월 6일 토1곳", "2일차2월 7일 일0곳", "3일차2월 8일 월0곳", "날짜 미정나중에 정하기0곳"]);
+  expect(within(dialog).getByRole("button", { name: "1일차에 담기" })).toBeInTheDocument();
+  await userEvent.click(within(dialog).getByRole("radio", { name: /날짜 미정/ }));
+  accept({ id: 45, version: 2 });
+  await userEvent.click(within(dialog).getByRole("button", { name: "날짜 미정에 담기" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  expect(calls()).toEqual(["POST /api/rooms/7/plan-items"]);
+  expect(sentBody()).toEqual({ placeId: 1, dayNumber: null, beforeItemId: null });
+  expect(onToast).toHaveBeenLastCalledWith({ text: "협재해수욕장 · 날짜 미정에 담았어요" });
+  expect(onChanged).toHaveBeenCalledOnce();
+});
+
+test("담지 못하면 창이 남고 고른 날도 그대로다. 버튼 글자는 바뀌지 않는다", async () => {
+  const dialog = await openAdding();
+  await userEvent.click(within(dialog).getByRole("radio", { name: /3일차/ }));
+  const { promise, resolve } = Promise.withResolvers<Response>();
+  server.mockReturnValueOnce(promise);
+  const button = within(dialog).getByRole("button", { name: "3일차에 담기" });
+  await userEvent.click(button);
+  expect(button).toBeDisabled();
+  await userEvent.click(within(dialog).getByRole("button", { name: "닫기" }));
+  fireEvent.pointerDown(dialog);
+  await act(async () => resolve(Response.json({ success: false, data: null, error: { code: "INTERNAL_ERROR" } }, { status: 500 })));
+  expect(within(dialog).getByRole("alert")).toHaveTextContent("날짜에 담지 못했어요고른 날은 그대로 있어요. 다시 눌러 주세요.");
+  expect(within(dialog).getByRole("radio", { name: /3일차/ })).toBeChecked();
+  expect(onToast).not.toHaveBeenCalled();
+  accept({ id: 45, version: 2 });
+  await userEvent.click(within(dialog).getByRole("button", { name: "3일차에 담기" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+});
+
+test("날짜를 정하지 않은 회의실에서는 날짜 미정에만 담을 수 있다", async () => {
+  const dialog = await openAdding({ dates: [] });
+  expect(dialog).not.toHaveTextContent("여러 날에 담아도 돼요");
+  expect(rows(dialog)).toEqual(["날짜 미정나중에 정하기0곳"]);
+  expect(within(dialog).getByRole("button", { name: "날짜 미정에 담기" })).toBeInTheDocument();
 });
 
 test("보기만 하는 사람은 폴더를 골라 볼 수만 있다", async () => {

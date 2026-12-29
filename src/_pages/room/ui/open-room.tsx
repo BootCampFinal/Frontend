@@ -3,10 +3,10 @@ import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { canEdit, type RoomState } from "@/entities/room";
 import { firstDay, tripDates, tripText } from "@/shared/lib";
-import { PrimaryButton } from "@/shared/ui";
+import { PrimaryButton, Toast, type ToastContent } from "@/shared/ui";
+import { DayPlan } from "@/widgets/day-plan";
 import { PlaceList, PlaceSearch } from "@/widgets/place-folders";
 import { CreatedDialog, InviteDialog, OnlineMembers } from "@/widgets/room-members";
-import { DayList } from "./day-list";
 
 type View = "map" | "plan" | "places";
 
@@ -22,6 +22,7 @@ export function OpenRoom({ state, justCreated, onReload }: Props) {
   const [view, setView] = useState<View>("plan");
   const [search, setSearch] = useState<"never" | "open" | "closed">("never");
   const [picked, setPicked] = useState<number>();
+  const [toast, setToast] = useState<ToastContent>();
   const dates = tripDates(room);
   // 다른 사람이 기간을 줄여 고른 날이 없어지면 마지막 날을 고른다
   const day = Math.min(picked ?? firstDay(dates), dates.length);
@@ -112,9 +113,12 @@ export function OpenRoom({ state, justCreated, onReload }: Props) {
               folders={folders}
               tags={tags}
               places={places}
+              dates={dates}
+              planItems={planItems}
               editable={editable}
               backFromSearch={search === "closed"}
               onSearch={() => setSearch("open")}
+              onToast={setToast}
               onChanged={onReload}
             />
           )}
@@ -127,7 +131,19 @@ export function OpenRoom({ state, justCreated, onReload }: Props) {
           <h2 id="plan-title" className="mb-3.5 flex min-h-[34px] items-center text-panel font-bold max-lg:sr-only">
             일정
           </h2>
-          <DayList dates={dates} items={planItems} day={day} onPickDay={setPicked} />
+          <DayPlan
+            roomId={room.id}
+            version={state.version}
+            dates={dates}
+            items={planItems}
+            places={places}
+            tags={tags}
+            day={day}
+            editable={editable}
+            onPickDay={setPicked}
+            onToast={setToast}
+            onChanged={onReload}
+          />
         </section>
 
         {/* 한계: 카카오맵은 11번 이슈에서 여기에 넣는다. */}
@@ -140,6 +156,7 @@ export function OpenRoom({ state, justCreated, onReload }: Props) {
         </section>
       </main>
 
+      <Toast toast={toast} onToast={setToast} />
       {dialog === "created" && <CreatedDialog room={room} onClose={closeCreated} />}
       {dialog === "invite" && (
         <InviteDialog

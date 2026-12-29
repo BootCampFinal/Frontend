@@ -61,6 +61,7 @@
 
   --shadow-card: 0 4px 12px #1b1e2a0a, 0 1px 2px #1b1e2a0f; /* 카드 그림자 */
   --shadow-dialog: 0 16px 24px #1b1e2a29; /* 창 그림자 */
+  --shadow-menu: 0 14px 30px #1b1e2a29, 0 4px 10px #1b1e2a1a; /* 메뉴 그림자 */
 
   /* 두리번거리는 핀 (_pages/rooms/ui/looking-pin). 한 바퀴가 6초다. */
   --animate-pin-sway: pin-sway 3s ease-in-out -1.5s infinite alternate;

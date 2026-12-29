@@ -66,8 +66,8 @@ test("t07 기간을 정하지 않은 회의실은 날짜 미정 칸만 보인다
 
 test("기간을 정했어도 날짜 미정에 담은 곳이 있으면 그 칸이 보인다", async () => {
   await open({ planItems: [item(1, null), item(2, 2), item(3, 2)] });
-  expect(undecided()).toHaveTextContent("1곳을 담았어요");
-  expect(screen.getByRole("region", { name: "2일차" })).toHaveTextContent("2곳을 담았어요");
+  expect(undecided()).toHaveTextContent("1곳 남았어요");
+  expect(within(screen.getByRole("region", { name: "2일차" })).getAllByRole("listitem")).toHaveLength(2);
 });
 
 test("여행 전에는 첫째 날이 골라져 있고, 다른 날을 고를 수 있다", async () => {
@@ -128,9 +128,26 @@ test("장소를 찾아 담고 돌아오면 후보지에 나타난다", async () 
   expect(screen.getByRole("button", { name: "장소 검색" })).toHaveFocus();
 });
 
-test("보기만 하는 사람에게는 장소 검색과 폴더 만들기가 보이지 않는다", async () => {
-  await open({ myMemberId: 3, folders: [basic], places: [place] });
-  expect(screen.getByText("협재해수욕장")).toBeInTheDocument();
+test("날짜에 담으면 배지와 일정 카드, 알림이 보인다", async () => {
+  await open({ folders: [basic], places: [place] });
+  answer({
+    "POST /api/rooms/7/plan-items": { id: 41, version: 2 },
+    "GET /api/rooms/7/state?since=1": state({ version: 2, folders: [basic], places: [place], planItems: [item(41, 2)] }),
+  });
+  await userEvent.click(screen.getByRole("button", { name: "협재해수욕장 메뉴" }));
+  await userEvent.click(screen.getByRole("button", { name: "날짜에 담기" }));
+  await userEvent.click(screen.getByRole("radio", { name: /2일차/ }));
+  await userEvent.click(screen.getByRole("button", { name: "2일차에 담기" }));
+  expect(await within(screen.getByRole("region", { name: "2일차" })).findByRole("listitem")).toHaveTextContent("협재해수욕장");
+  expect(within(screen.getByRole("region", { name: "후보지" })).getByRole("listitem")).toHaveTextContent("협재해수욕장2일차");
+  expect(screen.getByRole("status")).toHaveTextContent("협재해수욕장 · 2일차에 담았어요");
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+});
+
+test("보기만 하는 사람에게는 장소 검색과 폴더 만들기, 카드 메뉴가 보이지 않는다", async () => {
+  await open({ myMemberId: 3, folders: [basic], places: [place], planItems: [item(41, 1), item(42, 1)] });
+  expect(screen.getAllByText("협재해수욕장")).toHaveLength(3);
+  expect(screen.queryByRole("button", { name: /메뉴/ })).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "장소 검색" })).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "새 폴더 만들기" })).not.toBeInTheDocument();
 });
@@ -192,7 +209,7 @@ test("다른 사람이 바꾸거나 들어오면 새로 고치지 않아도 보�
   await userEvent.click(screen.getByRole("button", { name: /3일차/ }));
   accept(state({ version: 2, onlineMemberIds: [1, 2], planItems: [item(1, 2)] }));
   act(() => socket().send(2, [1, 2]));
-  expect(await screen.findByText("1곳을 담았어요")).toBeInTheDocument();
+  expect(await within(screen.getByRole("region", { name: "2일차" })).findByRole("listitem")).toBeInTheDocument();
   expect(screen.getByRole("region", { name: "지금 보는 사람" })).toHaveTextContent("2명 보는 중");
   expect(chosenDay()).toContain("3일차");
 });
