@@ -3,18 +3,35 @@ import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { canEdit, type RoomState } from "@/entities/room";
 import { firstDay, tripDates, tripText } from "@/shared/lib";
+import { PrimaryButton } from "@/shared/ui";
+import { CreatedDialog, InviteDialog } from "@/widgets/room-members";
 import { DayList } from "./day-list";
 
 type View = "map" | "plan" | "places";
 
+type Props = { state: RoomState; justCreated: boolean; onReload: () => void };
+
 /** 불러온 회의실. 넓은 화면은 세 칸을 나란히, 좁은 화면은 하나씩 보여 준다. */
-export function OpenRoom({ state }: { state: RoomState }) {
-  const { room, places, planItems } = state;
+export function OpenRoom({ state, justCreated, onReload }: Props) {
+  const { room, places, planItems, members, myMemberId } = state;
+  const owner = members.some(({ id, role }) => id === myMemberId && role === "OWNER");
+  // 방장이 만든 직후의 주소를 그대로 보내면 다른 일행도 연다
+  const [dialog, setDialog] = useState(justCreated && owner ? "created" : "none");
   const [view, setView] = useState<View>("plan");
   const [picked, setPicked] = useState<number>();
   const dates = tripDates(room);
   // 다른 사람이 기간을 줄여 고른 날이 없어지면 마지막 날을 고른다
   const day = Math.min(picked ?? firstDay(dates), dates.length);
+
+  function openInvite() {
+    setDialog("invite");
+    onReload(); // 그사이 들어온 일행이 있을 수 있다
+  }
+
+  function closeCreated() {
+    setDialog("none");
+    window.history.replaceState(null, "", `/rooms/${room.id}`); // 새로 고쳐도 다시 뜨지 않게 한다
+  }
 
   const panel = (name: View) => (view === name ? "" : "max-lg:hidden");
 
@@ -37,9 +54,18 @@ export function OpenRoom({ state }: { state: RoomState }) {
         {!canEdit(state) && (
           <p className="ml-2 flex h-[30px] shrink-0 items-center gap-1.5 rounded-lg bg-tile px-2.5 text-caption font-bold text-ink-soft lg:ml-0">
             <Image src="/images/icons/eye.svg" alt="" width={15} height={15} />
-            보기만 할 수 있어요
+            <span>
+              보기만<span className="max-sm:sr-only"> 할 수 있어요</span>
+            </span>
           </p>
         )}
+        <PrimaryButton
+          icon="link"
+          onClick={openInvite}
+          className="ml-2 h-11 max-lg:w-11 max-lg:gap-0 max-lg:px-0 lg:ml-auto max-lg:[&>img]:size-5"
+        >
+          <span className="max-lg:sr-only">초대하기</span>
+        </PrimaryButton>
       </header>
 
       <div className="border-b border-line px-4 pt-1 pb-2 lg:hidden">
@@ -95,6 +121,17 @@ export function OpenRoom({ state }: { state: RoomState }) {
           <p className="text-body font-bold">지도는 아직 준비 중이에요</p>
         </section>
       </main>
+
+      {dialog === "created" && <CreatedDialog room={room} onClose={closeCreated} />}
+      {dialog === "invite" && (
+        <InviteDialog
+          roomId={room.id}
+          members={members}
+          myMemberId={myMemberId}
+          onClose={() => setDialog("none")}
+          onChanged={onReload}
+        />
+      )}
     </div>
   );
 }

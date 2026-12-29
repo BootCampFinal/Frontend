@@ -1,8 +1,6 @@
 import Image from "next/image";
 import { periodText, type Period } from "@/shared/lib";
-import type { Role } from "../api/fetch-rooms";
-
-const ROLES: Record<Role, string> = { OWNER: "방장", EDITOR: "편집자", VIEWER: "뷰어" };
+import { ROLE_NAMES, type Role } from "../model/roles";
 
 const TONES = [
   { name: "apricot", style: "bg-apricot text-apricot-ink" },
@@ -24,7 +22,7 @@ export function Ticket({ id, name, myRole, startDate, endDate }: Props) {
     <div className="relative flex h-full min-h-[146px] w-full overflow-hidden rounded-[20px] bg-white sm:min-h-[162px]">
       <div className="flex min-w-0 flex-1 flex-col items-start justify-center gap-[11px] py-5 pr-4 pl-[22px] sm:gap-[15px] sm:pl-10">
         <span className={`flex h-[22px] items-center rounded-md px-1.5 text-tag font-bold ${tone.style}`}>
-          {ROLES[myRole]}
+          {ROLE_NAMES[myRole]}
         </span>
         <span className="max-w-full text-notice font-bold wrap-anywhere break-keep sm:text-route">{name}</span>
         <span className="flex items-center gap-2 text-label text-ink-soft">

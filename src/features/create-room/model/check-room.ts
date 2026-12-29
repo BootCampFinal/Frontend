@@ -1,7 +1,7 @@
 import { countDays, textLength, type Period } from "@/shared/lib";
+import type { Warning } from "@/shared/ui";
 
 export type RoomValues = Period & { name: string; description: string };
-export type Warning = { title: string; detail: string };
 export type RoomErrors = { name?: string; description?: string; period?: Warning };
 
 const MAX_DAYS = 30;

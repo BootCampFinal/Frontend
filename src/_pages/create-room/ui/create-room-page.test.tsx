@@ -41,7 +41,7 @@ test("t07 이름만 적어도 만들어지고 그 회의실이 열린다", async
   await click("회의실 만들기");
   expect(calls()).toEqual(["POST /api/rooms"]);
   expect(sentBody()).toEqual({ name: "여수 밤바다", description: null, startDate: null, endDate: null });
-  expect(router.replace).toHaveBeenCalledExactlyOnceWith("/rooms/8");
+  expect(router.replace).toHaveBeenCalledExactlyOnceWith("/rooms/8?created=1");
 });
 
 test("t08 이름을 비우면 보내지 않고 이름 칸으로 간다", async () => {
@@ -118,7 +118,7 @@ test("만들지 못하면 적은 내용이 남고 다시 시도할 수 있다", 
   accept({ id: 8, version: 1 });
   await click("다시 시도");
   expect(sentBody()).toMatchObject({ name: "부산", startDate: "2027-01-20", endDate: "2027-01-22" });
-  await waitFor(() => expect(router.replace).toHaveBeenCalledExactlyOnceWith("/rooms/8"));
+  await waitFor(() => expect(router.replace).toHaveBeenCalledExactlyOnceWith("/rooms/8?created=1"));
 });
 
 test("서버가 날짜를 거절하면 달력 아래에 알린다", async () => {
@@ -164,7 +164,7 @@ test("만드는 중에는 닫기, 바깥 누르기, Esc로 창이 닫히지 않�
   expect(dialog.open).toBe(true);
   expect(router.replace).not.toHaveBeenCalled();
   await answer();
-  await waitFor(() => expect(router.replace).toHaveBeenCalledExactlyOnceWith("/rooms/8"));
+  await waitFor(() => expect(router.replace).toHaveBeenCalledExactlyOnceWith("/rooms/8?created=1"));
   expect(calls()).toEqual(["POST /api/rooms"]);
 });
 
@@ -186,4 +186,15 @@ test("만드는 중에 뒤로 가면 나중에 옮겨지지 않고, 다시 열�
   expect(router.replace).not.toHaveBeenCalled();
   rerender(createRoom);
   expect(nameField()).toHaveValue("");
+});
+
+test("만드는 중에 뒤로 갔다가 다시 열어 새로 적은 내용은 지워지지 않는다", async () => {
+  const { rerender } = await openCreate();
+  const answer = await createSlowly();
+  rerender(<RoomDraft>{null}</RoomDraft>);
+  rerender(createRoom);
+  await userEvent.clear(nameField());
+  await userEvent.type(nameField(), "여수");
+  await answer();
+  expect(nameField()).toHaveValue("여수");
 });
