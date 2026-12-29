@@ -1,7 +1,8 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { accept, answer, calls, refuse, server } from "@/shared/lib/fake-server";
+import { FakeSocket, socket } from "@/shared/lib/fake-socket";
 import { RoomScreen } from "./room-screen";
 
 const scrollIntoView = vi.fn();
@@ -11,6 +12,7 @@ beforeEach(() => {
   server.mockReset();
   scrollIntoView.mockReset();
   vi.stubGlobal("fetch", server);
+  vi.stubGlobal("WebSocket", FakeSocket);
   Element.prototype.scrollIntoView = scrollIntoView; // jsdom에는 없다
 });
 afterEach(() => {
@@ -106,7 +108,7 @@ const invite = { code: "Xk3v9Qp2", expired: false, linkRole: "VIEWER" };
 
 test("초대하기를 누르면 초대 창이 열리고, 그사이 들어온 일행도 보인다", async () => {
   await open({ members: members.slice(0, 1) });
-  answer({ "GET /api/rooms/7/invite": invite, "GET /api/rooms/7/state": state({ members }) });
+  answer({ "GET /api/rooms/7/invite": invite, "GET /api/rooms/7/state?since=1": state({ members }) });
   await userEvent.click(screen.getByRole("button", { name: "초대하기" }));
   const dialog = await screen.findByRole("dialog", { name: "초대하기" });
   expect(await within(dialog).findByText("일행 3명")).toBeInTheDocument();
@@ -119,7 +121,7 @@ test("회의실 상태를 다시 받지 못해도 보던 화면은 그대로다"
   await open();
   answer({ "GET /api/rooms/7/invite": invite });
   await userEvent.click(screen.getByRole("button", { name: "초대하기" }));
-  await waitFor(() => expect(calls().filter((call) => call === "GET /api/rooms/7/state")).toHaveLength(2));
+  await waitFor(() => expect(calls().filter((call) => call.startsWith("GET /api/rooms/7/state"))).toHaveLength(2));
   expect(await screen.findByText("일행 3명")).toBeInTheDocument();
 });
 
@@ -152,6 +154,16 @@ test("불러오지 못하면 다시 불러올 수 있다", async () => {
   refuse(404, "NOT_FOUND");
   await userEvent.click(screen.getByRole("button", { name: "다시 불러오기" }));
   expect(await screen.findByText(/들어갈 수 없는 회의실입니다/)).toBeInTheDocument();
+});
+
+test("다른 사람이 바꾸거나 들어오면 새로 고치지 않아도 보이고, 고른 날은 그대로다", async () => {
+  await open({ onlineMemberIds: [1] });
+  await userEvent.click(screen.getByRole("button", { name: /3일차/ }));
+  accept(state({ version: 2, onlineMemberIds: [1, 2], planItems: [item(1, 2)] }));
+  act(() => socket().send(2, [1, 2]));
+  expect(await screen.findByText("1곳을 담았어요")).toBeInTheDocument();
+  expect(screen.getByRole("region", { name: "지금 보는 사람" })).toHaveTextContent("2명 보는 중");
+  expect(chosenDay()).toContain("3일차");
 });
 
 test.each([2, 3])("방장이 아니면 만든 직후의 주소로 열어도 「회의실을 만들었어요」가 뜨지 않는다: 일행 %i", async (myMemberId) => {

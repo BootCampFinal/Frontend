@@ -1,8 +1,5 @@
 import { request, type Schemas } from "@/shared/api";
 
-type Filled<T> = { [Key in keyof T]: NonNullable<T[Key]> };
-/** 회의실 화면에 그리는 것 전부. */
-export type RoomState = Filled<Schemas["RoomStateView"]>;
-
-/** `since`를 붙이지 않아서 빈 칸 없이 전체가 온다 (08 API-11). */
-export const fetchRoomState = (roomId: number) => request<RoomState>("GET", `/api/rooms/${roomId}/state`);
+/** 회의실의 지금 상태 (08 API-11). `since`가 최신이면 `changed`가 false이고 내용 칸이 비어서 온다. */
+export const fetchRoomState = (roomId: number, since?: number) =>
+  request<Schemas["RoomStateView"]>("GET", `/api/rooms/${roomId}/state${since === undefined ? "" : `?since=${since}`}`);

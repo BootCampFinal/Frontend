@@ -13,7 +13,7 @@ const usable = { code: "Xk3v9Qp2", expired: false, linkRole: "VIEWER" };
 const expired = { code: null, expired: true, linkRole: "VIEWER" };
 const onClose = vi.fn();
 const onChanged = vi.fn();
-const open = (myMemberId = 1) => render(<InviteDialog roomId={7} {...{ members, myMemberId, onClose, onChanged }} />);
+const open = (myMemberId = 1) => render(<InviteDialog roomId={7} {...{ members, myMemberId, onlineMemberIds: [1], onClose, onChanged }} />);
 const link = () => screen.findByRole<HTMLInputElement>("textbox", { name: "초대 링크" });
 const button = (name: string) => screen.getByRole("button", { name });
 
@@ -54,12 +54,16 @@ test("브라우저가 복사를 막으면 주소를 골라 두고 직접 복사�
   expect([input.selectionStart, input.selectionEnd]).toEqual([0, input.value.length]);
 });
 
-test("일행의 닉네임과 권한, 내가 누구인지 보인다", async () => {
+test("일행의 닉네임과 권한, 내가 누구인지, 지금 보고 있는지 보인다", async () => {
   accept(usable);
   open(2);
   await link();
   expect(screen.getByRole("heading", { name: "일행 3명" })).toBeInTheDocument();
-  expect(screen.getAllByRole("listitem").map((item) => item.textContent)).toEqual(["영영희방장", "🏝🏝섬나편집자", "민민수뷰어"]);
+  expect(screen.getAllByRole("listitem").map((item) => item.textContent)).toEqual([
+    "영영희지금 보는 중방장",
+    "🏝🏝섬나지금 보는 중편집자",
+    "민민수뷰어",
+  ]);
 });
 
 test.each([2, 3])("방장이 아니면 링크 권한을 바꿀 수 없다: 일행 %i", async (myMemberId) => {
