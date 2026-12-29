@@ -1,4 +1,4 @@
-import { dayName, type PlanFilter } from "@/entities/plan-item";
+import { filterText, type PlanFilter } from "@/entities/plan-item";
 
 type Seen = {
   day: PlanFilter["day"];
@@ -12,9 +12,7 @@ type Seen = {
 
 /** 일정에 일부만 보일 때 까닭을 알리는 글. 다 보이면 없다. */
 export function filterNote({ day, tag, dayCount, shownCount }: Seen) {
-  const picked = [day === "all" ? "" : `‘${day === null ? "후보지" : dayName(day)}’`, tag ? `‘${tag}’` : ""].filter(Boolean);
-  if (picked.length === 0) return undefined;
-  const only = `${picked.join(", ")}만 보고 있어요.`;
+  const only = filterText(day, tag);
   if (!tag || day === null || shownCount === dayCount) return only;
   const where = typeof day === "number" ? "이날에는" : shownCount > 0 ? "다른 날에는" : "날짜에 담은";
   return `${only} ${where} ${withSubject(tag)} 없어요.`;

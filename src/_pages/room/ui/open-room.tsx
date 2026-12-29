@@ -1,7 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
-import { isShown, SHOW_ALL, type PlanFilter } from "@/entities/plan-item";
+import { filterText, isShown, SHOW_ALL, type PlanFilter } from "@/entities/plan-item";
 import { canEdit, type RoomState } from "@/entities/room";
 import type { FoundPlace } from "@/features/search-place";
 import { firstDay, tripDates, tripText, type SaveStatus } from "@/shared/lib";
@@ -48,6 +48,8 @@ export function OpenRoom({ state, justCreated, onReload }: Props) {
   }
 
   function showInList() {
+    // 검색 결과의 핀은 고른 조건과 상관없이 보인다. 목록에서 숨은 곳이면 조건을 푼다
+    if (!shownPlaces.some(({ id }) => id === aim?.placeId)) setWanted(SHOW_ALL);
     setView(inPlan ? "plan" : "places");
     if (!inPlan) setSearch("closed");
     setAim(aim && { ...aim });
@@ -149,6 +151,7 @@ export function OpenRoom({ state, justCreated, onReload }: Props) {
               tags={tags}
               places={shownPlaces}
               filtered={shownPlaces.length < places.length}
+              note={filterText(wanted.day, tags.find(({ id }) => id === wanted.tagId)?.name)}
               aim={inPlan ? undefined : aim}
               dates={dates}
               planItems={planItems}

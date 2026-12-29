@@ -104,6 +104,31 @@ test("좁은 화면에서 목록에서 보기를 누르면 그 칸으로 바꾸�
   expect(scrolled).toEqual(["후보지 3", "후보지 3", "일정 42", "일정 42"]);
 });
 
+test("고른 조건에 맞지 않는 핀에서 목록에서 보기를 누르면 조건을 풀고 찾아간다", async () => {
+  open();
+  await press("둘째 날만");
+  await press("핀 2"); // 검색하는 동안에는 조건에 맞지 않는 핀도 보인다
+  await press("목록에서");
+  expect(days()).toEqual(["1일차", "2일차", "3일차"]);
+  expect(scrolled).toEqual(["일정 42"]);
+  await press("둘째 날만");
+  await press("핀 1");
+  await press("목록에서");
+  expect(days()).toEqual(["2일차"]);
+});
+
+test("골라 보는 동안 후보지 칸에도 무엇만 보는지 알린다", async () => {
+  open();
+  const places = screen.getByRole("region", { name: "후보지" });
+  expect(places).not.toHaveTextContent("보고 있어요");
+  await press("둘째 날만");
+  expect(places).toHaveTextContent("‘2일차’만 보고 있어요.");
+  await press("음식점만");
+  expect(places).toHaveTextContent("‘2일차’, ‘음식점’만 보고 있어요.");
+  await press("모두");
+  expect(places).not.toHaveTextContent("보고 있어요");
+});
+
 test("고른 날이 없어지면 모두 보여 준다", async () => {
   const { rerender } = open();
   await press("둘째 날만");

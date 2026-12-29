@@ -15,6 +15,8 @@ type Props = {
   places: Place[];
   /** 지도에서 날짜나 태그를 골라 일부만 넘겨받았다. */
   filtered?: boolean;
+  /** 골라 보는 중이라고 알리는 글 */
+  note?: string;
   /** 지도에서 누른 곳. 값이 바뀔 때마다 그 카드가 보이게 옮긴다. */
   aim?: { placeId: number };
   /** 여행하는 날들. 정하지 않았으면 비어 있다. */
@@ -31,7 +33,8 @@ type Props = {
 
 /** 후보지 칸. 폴더를 고르면 그 폴더에 담은 곳만 보인다. */
 export function PlaceList(props: Props) {
-  const { roomId, folders, tags, places, filtered, aim, dates, planItems, editable, backFromSearch, onSearch, onToast, onChanged } = props;
+  const { roomId, folders, tags, places, filtered, note, aim, dates, planItems, editable, backFromSearch } = props;
+  const { onSearch, onToast, onChanged } = props;
   const list = useRef<HTMLDivElement>(null);
   const [picked, setPicked] = useState<number>();
   const [dialog, setDialog] = useState<{ folder?: Folder }>(); // folder가 있으면 이름 바꾸기, 없으면 새 폴더
@@ -143,6 +146,7 @@ export function PlaceList(props: Props) {
           ))}
         </ul>
       )}
+      {note && <p className="text-caption text-ink-soft">{note}</p>}
 
       {planned && (
         <AddToPlanDialog
