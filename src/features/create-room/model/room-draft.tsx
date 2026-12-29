@@ -3,12 +3,12 @@
 import { createContext, use, useState, type ReactNode } from "react";
 import type { RoomValues } from "./check-room";
 
-const empty: RoomValues = { name: "", description: "", startDate: null, endDate: null };
+export const emptyRoom: RoomValues = { name: "", description: "", startDate: null, endDate: null };
 const Draft = createContext<[RoomValues, (values: RoomValues) => void] | null>(null);
 
 /** 만들기 창을 닫았다가 다시 열어도 적은 내용이 남게, 창보다 바깥에서 들고 있는다. */
 export function RoomDraft({ children }: { children: ReactNode }) {
-  return <Draft value={useState(empty)}>{children}</Draft>;
+  return <Draft value={useState(emptyRoom)}>{children}</Draft>;
 }
 
 export function useRoomDraft() {

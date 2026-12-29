@@ -7,15 +7,16 @@ import { ApiError } from "@/shared/api";
 import { PrimaryButton, TextArea, TextField } from "@/shared/ui";
 import { createRoom } from "../api/create-room";
 import { checkPeriod, checkRoom, isTooLong, type RoomErrors, type RoomValues } from "../model/check-room";
-import { useRoomDraft } from "../model/room-draft";
+import { emptyRoom, useRoomDraft } from "../model/room-draft";
 import { PeriodPicker } from "./period-picker";
 import { WarningBox } from "./warning-box";
 
 type Props = { onClose: () => void; onCreated: (id: number) => void };
 
-/** 회의실 만들기(S-03). 닫았다가 다시 열어도, 만들지 못했을 때도 적은 내용은 남는다. */
+/** 회의실 만들기(S-03). 닫았다가 다시 열어도, 만들지 못했을 때도 적은 내용은 남는다. 만드는 중에는 닫히지 않는다. */
 export function CreateRoomDialog({ onClose, onCreated }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const gone = useRef(false);
   const [values, setValues] = useRoomDraft();
   const [submitted, setSubmitted] = useState(false);
   const [sending, setSending] = useState(false);
@@ -25,9 +26,13 @@ export function CreateRoomDialog({ onClose, onCreated }: Props) {
   // 화면에서 빠지기 전에 닫아야 창을 연 버튼으로 초점이 돌아가므로 useLayoutEffect다
   useLayoutEffect(() => {
     const box = dialog.current;
+    gone.current = false;
     box?.showModal();
     box?.querySelector<HTMLElement>("[name=name]")?.focus(); // 그냥 두면 닫기 버튼에 초점이 간다
-    return () => box?.close();
+    return () => {
+      gone.current = true;
+      box?.close();
+    };
   }, []);
 
   const tooLong = isTooLong(values);
@@ -57,7 +62,10 @@ export function CreateRoomDialog({ onClose, onCreated }: Props) {
       const { startDate, endDate } = values;
       const description = values.description.trim() || null;
       const { id } = await createRoom({ name: values.name.trim(), description, startDate, endDate });
-      onCreated(id); // 만든 회의실로 옮겨 가므로 버튼은 잠근 채로 둔다
+      // 기다리는 동안 뒤로 갔으면 옮기지 않는다. 적은 내용은 비워서 같은 회의실을 또 만들지 않게 한다
+      // 한계: 뒤의 목록에는 새로 고쳐야 보인다
+      if (gone.current) setValues(emptyRoom);
+      else onCreated(id); // 만든 회의실로 옮겨 가므로 버튼은 잠근 채로 둔다
     } catch (error) {
       const wrong = refusedFields(error);
       setRefused(wrong);
@@ -74,11 +82,16 @@ export function CreateRoomDialog({ onClose, onCreated }: Props) {
     <dialog
       ref={dialog}
       aria-labelledby="create-room-title"
+      onCancel={(event) => {
+        if (sending) event.preventDefault(); // Esc
+      }}
       onClose={(event) => {
-        if (!event.currentTarget.open) onClose();
+        if (event.currentTarget.open) return;
+        if (sending) event.currentTarget.showModal(); // 크롬은 Esc를 두 번 누르면 막아도 닫는다
+        else onClose();
       }}
       onPointerDown={(event) => {
-        if (event.target === event.currentTarget) onClose(); // 창 바깥의 어두운 곳
+        if (event.target === event.currentTarget && !sending) onClose(); // 창 바깥의 어두운 곳
       }}
       className="m-auto size-full max-h-none max-w-none overscroll-contain bg-white text-ink backdrop:bg-ink-strong/42 sm:h-fit sm:max-h-[calc(100dvh-48px)] sm:w-[530px] sm:rounded-[20px] sm:shadow-dialog lg:w-[900px]"
     >
@@ -90,8 +103,9 @@ export function CreateRoomDialog({ onClose, onCreated }: Props) {
           <button
             type="button"
             aria-label="닫기"
+            disabled={sending}
             onClick={onClose}
-            className="flex size-11 cursor-pointer items-center justify-center rounded-[10px] hover:bg-line focus-visible:outline-2 focus-visible:outline-navy sm:size-[35px] sm:bg-tile"
+            className="flex size-11 cursor-pointer items-center justify-center rounded-[10px] enabled:hover:bg-line focus-visible:outline-2 focus-visible:outline-navy disabled:cursor-default disabled:opacity-40 sm:size-[35px] sm:bg-tile"
           >
             <Image src="/images/icons/close.svg" alt="" width={18} height={18} />
           </button>

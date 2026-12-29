@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { RoomDraft } from "@/features/create-room";
@@ -140,4 +140,50 @@ test("닫으면 목록으로 돌아가고, 다시 열어도 적은 내용이 남
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   rerender(createRoom);
   expect(nameField()).toHaveValue("부산");
+});
+
+/** 만들기를 누르고 서버의 답을 기다리는 중으로 만든다. 돌려준 함수를 부르면 답이 온다. */
+async function createSlowly() {
+  const { promise, resolve } = Promise.withResolvers<Response>();
+  server.mockReturnValueOnce(promise);
+  await userEvent.type(nameField(), "부산");
+  await click("회의실 만들기");
+  return () => act(async () => resolve(Response.json({ success: true, data: { id: 8, version: 1 }, error: null })));
+}
+
+test("만드는 중에는 닫기, 바깥 누르기, Esc로 창이 닫히지 않는다", async () => {
+  await openCreate();
+  const answer = await createSlowly();
+  const dialog = screen.getByRole<HTMLDialogElement>("dialog");
+  await click("닫기");
+  fireEvent.pointerDown(dialog);
+  expect(fireEvent(dialog, new Event("cancel", { cancelable: true }))).toBe(false);
+  // 크롬은 Esc를 두 번 누르면 막아도 닫는다
+  dialog.close();
+  fireEvent(dialog, new Event("close"));
+  expect(dialog.open).toBe(true);
+  expect(router.replace).not.toHaveBeenCalled();
+  await answer();
+  await waitFor(() => expect(router.replace).toHaveBeenCalledExactlyOnceWith("/rooms/8"));
+  expect(calls()).toEqual(["POST /api/rooms"]);
+});
+
+test("만들지 못하면 다시 닫을 수 있다", async () => {
+  await openCreate();
+  await userEvent.type(nameField(), "부산");
+  refuse(500, "INTERNAL_ERROR");
+  await click("회의실 만들기");
+  await screen.findByRole("alert");
+  await click("닫기");
+  expect(router.replace).toHaveBeenCalledExactlyOnceWith("/rooms", { scroll: false });
+});
+
+test("만드는 중에 뒤로 가면 나중에 옮겨지지 않고, 다시 열면 비어 있다", async () => {
+  const { rerender } = await openCreate();
+  const answer = await createSlowly();
+  rerender(<RoomDraft>{null}</RoomDraft>);
+  await answer();
+  expect(router.replace).not.toHaveBeenCalled();
+  rerender(createRoom);
+  expect(nameField()).toHaveValue("");
 });
