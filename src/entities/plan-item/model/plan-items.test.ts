@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { isMoved, itemsOn, moveItem, nextSpot, type Day, type PlanItem } from "./plan-items";
+import { isMoved, itemsOn, landing, moveItem, nextSpot, type Day, type PlanItem } from "./plan-items";
 
 const item = (id: number, dayNumber: Day, position: number): PlanItem => ({
   id, dayNumber, position, placeId: id, startTime: null, memo: null, createdByNickname: "영희",
@@ -37,6 +37,14 @@ test("제자리에 놓은 것은 옮긴 것이 아니다", () => {
   expect(isMoved(items, 2, { dayNumber: 1, beforeItemId: null })).toBe(true);
   expect(isMoved(items, 2, { dayNumber: 2, beforeItemId: null })).toBe(true);
   expect(isMoved(items, 99, { dayNumber: 2, beforeItemId: null })).toBe(false); // 그사이 지워졌다
+});
+
+test("골라 보는 중에 보이는 순서가 그대로면 숨은 항목과의 순서도 그대로 둔다", () => {
+  const visible = items.filter(({ id }) => id !== 2); // 1일차는 1, (2), 3
+  expect(landing(items, visible, 1, { dayNumber: 1, beforeItemId: 3 })).toEqual({ dayNumber: 1, beforeItemId: 2 });
+  expect(landing(items, visible, 3, { dayNumber: 1, beforeItemId: null })).toEqual({ dayNumber: 1, beforeItemId: null });
+  expect(landing(items, visible, 3, { dayNumber: 1, beforeItemId: 1 })).toEqual({ dayNumber: 1, beforeItemId: 1 });
+  expect(landing(items, visible, 4, { dayNumber: 1, beforeItemId: 3 })).toEqual({ dayNumber: 1, beforeItemId: 3 });
 });
 
 test.each<[string, number, -1 | 1, unknown]>([

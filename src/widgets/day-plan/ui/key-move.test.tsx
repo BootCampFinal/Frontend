@@ -138,6 +138,41 @@ test("태그로 골라 보는 중에는 보이는 카드를 기준으로 옮긴�
   expect(names("1일차")).toEqual(["1흰여울문화마을명소", "2부산역명소"]);
 });
 
+test("태그로 골라 볼 때 제자리에 놓으면 숨은 카드와의 순서도 그대로다", async () => {
+  render(<Screen tags={[...tags]} filter={{ day: "all", tagId: 21 }} />);
+  grip("부산역").focus();
+  await userEvent.keyboard(" {ArrowDown}");
+  expect(names("1일차")).toEqual(["2흰여울문화마을명소", "3부산역명소"]);
+  await userEvent.keyboard("{ArrowUp}");
+  expect(names("1일차")).toEqual(["1부산역명소", "3흰여울문화마을명소"]);
+  await userEvent.keyboard(" ");
+  expect(calls()).toEqual([]);
+});
+
+test("태그로 골라 볼 때 하나뿐인 날에서 옆 날로 갔다가 돌아올 수 있다", async () => {
+  render(<Screen tags={[...tags]} filter={{ day: "all", tagId: 21 }} items={[item(2, 1, 0), item(1, 1, 1), item(4, 2, 0)]} />);
+  grip("부산역").focus();
+  await userEvent.keyboard(" {ArrowDown}");
+  expect(names("2일차")).toEqual(["1부산역명소", "2전포카페거리명소"]);
+  await userEvent.keyboard("{ArrowUp}");
+  expect(names("1일차")).toEqual(["2부산역명소"]);
+  expect(grip("부산역")).toHaveFocus();
+  await userEvent.keyboard(" ");
+  expect(calls()).toEqual([]);
+});
+
+test("들고 있는 카드를 다른 일행이 다른 날로 옮기면 옮기기를 끝낸다", async () => {
+  const { rerender } = render(<Screen />);
+  grip("감천문화마을").focus();
+  await userEvent.keyboard(" ");
+  rerender(<Screen version={2} items={[item(1, 1, 0), item(3, 1, 1), item(4, 2, 0), item(2, 2, 1)]} />);
+  expect(names("2일차")).toEqual(["1전포카페거리", "2감천문화마을"]);
+  expect(screen.queryByText(GUIDE)).not.toBeInTheDocument();
+  rerender(<Screen version={3} />); // 제자리로 돌아와도 다시 들리지 않는다
+  expect(grip("감천문화마을")).toHaveAttribute("aria-pressed", "false");
+  expect(calls()).toEqual([]);
+});
+
 test("보기만 하는 사람에게는 손잡이가 없다", () => {
   render(<Screen editable={false} />);
   expect(screen.queryByRole("button", { name: /옮기기/ })).not.toBeInTheDocument();
