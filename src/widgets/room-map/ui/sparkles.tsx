@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { dayColor } from "../model/day-color";
+import { dayColor } from "@/shared/lib";
 import { scatter } from "./pin-motion";
 
 const STAR = "M0-80C5-28 24-5 76 0C24 5 5 28 0 80C-5 28-24 5-76 0C-24-5-5-28 0-80Z";

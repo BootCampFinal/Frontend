@@ -30,6 +30,14 @@ http://localhost:3000 을 연다. IntelliJ에서는 이 폴더를 열고 `packag
 - 서버는 `@/shared/api`의 `request`로만 부른다. 실패하면 `ApiError`가 나오고, 화면은 `code`를 보고 동작을 정한다.
 - API 타입은 Backend를 환경변수 `SPRINGDOC_APIDOCS_ENABLED=true`로 켠 뒤 `npm run api:types`로 만든다. `src/shared/api/schema.d.ts`에 생기고, 손으로 고치지 않는다.
 
+## 카카오맵
+
+회의실의 지도에는 카카오맵 JavaScript 키가 필요하다. 레포 맨 위에 `.env.local`을 만들어 `NEXT_PUBLIC_KAKAO_MAP_KEY`에 넣고 다시 실행한다. 키가 없으면 지도 자리에 안내만 보이고 나머지는 그대로 쓸 수 있다.
+
+- 키는 [카카오 개발자](https://developers.kakao.com)의 앱 설정에 있다. 키 값은 채팅이나 깃허브에 올리지 않는다.
+- 지도를 띄울 주소를 그 앱의 JavaScript SDK 도메인에 등록해야 한다. 개발용은 `http://localhost:3000`이다.
+- 키는 빌드할 때 코드에 들어간다. 배포할 때는 빌드하는 곳에 이 환경변수를 넣는다.
+
 ## CSS와 테스트
 
 - CSS는 Tailwind CSS 4를 쓴다. 함께 쓰는 색과 글자 크기는 `src/_app/styles/globals.css`의 `@theme`에 이름을 붙여 둔다.

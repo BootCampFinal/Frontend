@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
-import { dayColor, NO_DAY_COLOR } from "./day-color";
-import { toRoomPins, type PinSource } from "./room-pins";
+import { dayColor } from "@/shared/lib";
+import { NO_DAY_COLOR, toRoomPins, type PinSource } from "./room-pins";
 
 const tags: PinSource["tags"] = [
   { id: 1, name: "명소", code: "SIGHT" },

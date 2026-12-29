@@ -1,5 +1,8 @@
 import type { Schemas } from "@/shared/api";
-import { dayColor, NO_DAY_COLOR } from "./day-color";
+import { dayColor } from "@/shared/lib";
+
+/** 피그마의 「일차/담지 않음」 */
+export const NO_DAY_COLOR = "var(--color-undecided)";
 
 const TAG_CODES = ["SIGHT", "FOOD", "CAFE", "SHOP", "ETC", "CUSTOM"] as const;
 export type TagCode = (typeof TAG_CODES)[number];

@@ -1,9 +1,9 @@
 "use client";
 
 import Image from "next/image";
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Folder, Place } from "@/entities/place";
-import { usePlaceSearch } from "@/features/search-place";
+import { usePlaceSearch, type FoundPlace } from "@/features/search-place";
 import { PrimaryButton, WarningBox } from "@/shared/ui";
 import { ResultCard } from "./result-card";
 
@@ -12,12 +12,14 @@ type Props = {
   folders: Folder[];
   places: Place[];
   onBack: () => void;
+  /** 보이는 결과가 바뀌었다. 화면이 닫히면 빈 목록을 넘긴다. */
+  onFound: (places: FoundPlace[]) => void;
   /** 후보지를 담았다. 회의실 상태를 다시 받아야 한다. */
   onChanged: () => void;
 };
 
 /** 장소를 찾아 폴더에 담는 화면. 넓은 화면은 후보지 칸에, 좁은 화면은 한 화면에 가득 보인다. */
-export function PlaceSearch({ roomId, folders, places, onBack, onChanged }: Props) {
+export function PlaceSearch({ roomId, folders, places, onBack, onFound, onChanged }: Props) {
   const input = useRef<HTMLInputElement>(null);
   const { text, type, more, retry, found, loading, failed } = usePlaceSearch(roomId);
   const memory = `mijeong.folder.${roomId}`; // 마지막에 고른 폴더를 회의실마다 기억한다
@@ -25,6 +27,13 @@ export function PlaceSearch({ roomId, folders, places, onBack, onChanged }: Prop
   // 기억한 폴더가 지워졌으면 기본 폴더에 담는다
   const folder = folders.find(({ id }) => id === folderId) ?? folders.find(({ isDefault }) => isDefault) ?? folders[0];
   const added = new Set(places.map(({ publicPlaceId }) => publicPlaceId));
+
+  const shown = failed === "first" ? undefined : found?.items;
+  useEffect(() => {
+    if (!shown) return;
+    onFound(shown);
+    return () => onFound([]);
+  }, [shown, onFound]);
 
   function pickFolder(id: number) {
     setFolderId(id);

@@ -2,10 +2,12 @@ import Image from "next/image";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { canEdit, type RoomState } from "@/entities/room";
+import type { FoundPlace } from "@/features/search-place";
 import { firstDay, tripDates, tripText } from "@/shared/lib";
 import { PrimaryButton, Toast, type ToastContent } from "@/shared/ui";
 import { DayPlan } from "@/widgets/day-plan";
 import { PlaceList, PlaceSearch } from "@/widgets/place-folders";
+import { RoomMap } from "@/widgets/room-map";
 import { CreatedDialog, InviteDialog, OnlineMembers } from "@/widgets/room-members";
 
 type View = "map" | "plan" | "places";
@@ -21,6 +23,7 @@ export function OpenRoom({ state, justCreated, onReload }: Props) {
   const [dialog, setDialog] = useState(justCreated && owner ? "created" : "none");
   const [view, setView] = useState<View>("plan");
   const [search, setSearch] = useState<"never" | "open" | "closed">("never");
+  const [found, setFound] = useState<FoundPlace[]>([]);
   const [picked, setPicked] = useState<number>();
   const [toast, setToast] = useState<ToastContent>();
   const dates = tripDates(room);
@@ -105,6 +108,7 @@ export function OpenRoom({ state, justCreated, onReload }: Props) {
               folders={folders}
               places={places}
               onBack={() => setSearch("closed")}
+              onFound={setFound}
               onChanged={onReload}
             />
           ) : (
@@ -146,13 +150,8 @@ export function OpenRoom({ state, justCreated, onReload }: Props) {
           />
         </section>
 
-        {/* 한계: 카카오맵은 11번 이슈에서 여기에 넣는다. */}
-        <section
-          aria-label="지도"
-          className={`flex min-w-0 flex-1 flex-col items-center justify-center gap-3 bg-map ${panel("map")}`}
-        >
-          <Image src="/images/coral-map.svg" alt="" width={106} height={137} />
-          <p className="text-body font-bold">지도는 아직 준비 중이에요</p>
+        <section aria-label="지도" className={`min-w-0 flex-1 ${panel("map")}`}>
+          <RoomMap tags={tags} places={places} planItems={planItems} day={day} found={found} />
         </section>
       </main>
 
