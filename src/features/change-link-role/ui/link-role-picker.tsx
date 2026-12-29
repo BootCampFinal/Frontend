@@ -10,7 +10,7 @@ const CHOICES: { role: LinkRole; label: string }[] = [
   { role: "EDITOR", label: "함께 고치기" },
 ];
 
-type Props = { roomId: number; first: LinkRole; onChanged: () => void };
+type Props = { roomId: number; first: LinkRole; onChanged: (role: LinkRole) => void };
 
 /** 링크로 들어온 사람이 처음에 갖는 권한. 방장에게만 보인다. 이미 들어온 사람은 바뀌지 않는다. */
 export function LinkRolePicker({ roomId, first, onChanged }: Props) {
@@ -25,7 +25,7 @@ export function LinkRolePicker({ roomId, first, onChanged }: Props) {
     setFailed(false);
     try {
       await changeLinkRole(roomId, next);
-      onChanged();
+      onChanged(next);
     } catch {
       setRole(role);
       setFailed(true);

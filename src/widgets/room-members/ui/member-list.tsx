@@ -3,10 +3,13 @@ import { ROLE_NAMES, type Role, type RoomState } from "@/entities/room";
 import { isOnline } from "../model/is-online";
 import { memberColor } from "../model/member-color";
 
-type Props = Pick<RoomState, "members" | "myMemberId" | "onlineMemberIds">;
+type Props = Pick<RoomState, "members" | "myMemberId" | "onlineMemberIds"> & {
+  /** 방장이 다른 일행의 권한을 눌렀다. 방장이 아니면 없다. */
+  onManage?: (memberId: number) => void;
+};
 
-/** 회의실 일행. 한계: 권한 바꾸기는 32번 이슈에서 넣는다. */
-export function MemberList({ members, myMemberId, onlineMemberIds }: Props) {
+/** 회의실 일행. */
+export function MemberList({ members, myMemberId, onlineMemberIds, onManage }: Props) {
   return (
     <section aria-labelledby="members-title" className="flex shrink-0 flex-col gap-1">
       <h3 id="members-title" className="text-label font-bold text-ink-soft">
@@ -32,10 +35,23 @@ export function MemberList({ members, myMemberId, onlineMemberIds }: Props) {
                 </span>
               )}
             </span>
-            <span className="flex shrink-0 items-center gap-[5px] px-3 text-label font-bold text-ink-soft">
-              {role === "OWNER" && <Image src="/images/icons/crown.svg" alt="" width={15} height={15} />}
-              {ROLE_NAMES[role as Role]}
-            </span>
+            {onManage && role !== "OWNER" ? (
+              <button
+                type="button"
+                aria-haspopup="dialog"
+                onClick={() => onManage(id)}
+                className="relative flex h-9 shrink-0 cursor-pointer items-center gap-[5px] rounded-[9px] border border-line bg-white pr-2 pl-3 text-label font-bold after:absolute after:-inset-1 hover:bg-tile focus-visible:outline-2 focus-visible:outline-navy"
+              >
+                <span className="sr-only">{nickname} 님 관리, </span>
+                {ROLE_NAMES[role as Role]}
+                <Image src="/images/icons/down.svg" alt="" width={15} height={15} />
+              </button>
+            ) : (
+              <span className="flex shrink-0 items-center gap-[5px] px-3 text-label font-bold text-ink-soft">
+                {role === "OWNER" && <Image src="/images/icons/crown.svg" alt="" width={15} height={15} />}
+                {ROLE_NAMES[role as Role]}
+              </span>
+            )}
           </li>
         ))}
       </ul>

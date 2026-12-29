@@ -1,15 +1,23 @@
 "use client";
 
+import { useState } from "react";
 import type { RoomState } from "@/entities/room";
 import { LinkRolePicker } from "@/features/change-link-role";
-import { Dialog, DialogHeader, PrimaryButton, WarningBox } from "@/shared/ui";
+import { RemoveMemberDialog } from "@/features/remove-member";
+import { useRenewInvite } from "@/features/renew-invite";
+import { Dialog, DialogHeader } from "@/shared/ui";
+import { isOnline } from "../model/is-online";
 import { useInvite } from "../model/use-invite";
+import { AskOwner, InviteExpired, RenewFailed } from "./invite-expired";
 import { InviteFailed } from "./invite-failed";
 import { InviteLink, InviteLinkLoading } from "./invite-link";
+import { MemberDialog } from "./member-dialog";
 import { MemberList } from "./member-list";
 
 type Props = {
   roomId: number;
+  /** 회의실 상태의 버전 */
+  version: number;
   members: RoomState["members"];
   myMemberId: number;
   onlineMemberIds: number[];
@@ -19,45 +27,80 @@ type Props = {
 };
 
 /** 초대와 일행 창(S-05). 열려 있는 동안에만 그린다. */
-export function InviteDialog({ roomId, members, myMemberId, onlineMemberIds, onClose, onChanged }: Props) {
-  const { invite, failed, retry } = useInvite(roomId);
+export function InviteDialog({ roomId, version, members, myMemberId, onlineMemberIds, onClose, onChanged }: Props) {
+  const [removals, setRemovals] = useState<{ memberId: number; savedAt: number }[]>([]);
+  const [picked, setPicked] = useState<{ memberId: number; removing: boolean }>();
+
+  // 내보낸 것이 회의실 상태에 들어올 때까지 목록에서 먼저 뺀다
+  const shown = members.filter(({ id }) => !removals.some(({ memberId, savedAt }) => memberId === id && savedAt > version));
+  const { invite, outdated, failed, retry, setInvite } = useInvite(roomId, shown.map(({ id }) => id).join());
+  const { renew, renewing, renewFailed } = useRenewInvite(roomId, setInvite);
+
   const owner = members.find(({ role }) => role === "OWNER");
   const mine = owner?.id === myMemberId;
-  const code = failed ? null : invite?.code;
-  const width = failed ? "sm:w-[460px]" : code ? "sm:w-[500px]" : "sm:w-[480px]";
+  const target = shown.find(({ id }) => id === picked?.memberId);
+  if (picked && !target) setPicked(undefined); // 고른 사람이 그사이 나갔다
 
-  let content = <InviteLinkLoading className="bg-field" />;
-  if (failed) content = <InviteFailed onRetry={retry} />;
-  else if (invite && !code) {
-    // 한계: 방장의 「새 링크 만들기」 버튼은 29번 이슈에서 넣는다.
-    content = (
-      <>
-        <WarningBox
-          tone="apricot"
-          title="초대 링크가 만료됐어요"
-          detail={
-            mine
-              ? "링크는 7일 동안 쓸 수 있어요. 새 링크 만들기는 아직 준비 중이에요."
-              : `새 링크는 방장만 만들 수 있어요. ${owner?.nickname} 님에게 부탁해 주세요.`
-          }
-        />
-        <PrimaryButton onClick={onClose} className="h-[52px] w-full">
-          알겠어요
-        </PrimaryButton>
-        {mine && <p className="text-label break-keep text-ink-soft">전 링크로 이미 들어온 일행은 그대로 있어요.</p>}
-      </>
+  if (target && picked?.removing) {
+    return (
+      <RemoveMemberDialog
+        key="remove"
+        roomId={roomId}
+        member={target}
+        onRemoved={(savedAt = version + 1) => {
+          setRemovals([...removals, { memberId: target.id, savedAt }]);
+          onChanged();
+        }}
+        onStay={() => setPicked({ memberId: target.id, removing: false })}
+        onClose={() => setPicked(undefined)}
+      />
+    );
+  }
+  if (target) {
+    return (
+      <MemberDialog
+        key="member"
+        nickname={target.nickname}
+        online={isOnline(target.id, { myMemberId, onlineMemberIds })}
+        onRemove={() => setPicked({ memberId: target.id, removing: true })}
+        onClose={() => setPicked(undefined)}
+      />
     );
   }
 
+  const code = failed ? null : invite?.code;
+  const stuck = failed || (renewFailed && !code);
+  const width = stuck ? "sm:w-[460px]" : code ? "sm:w-[500px]" : "sm:w-[480px]";
+
+  let content = <InviteLinkLoading className="bg-field" />;
+  if (failed) content = <InviteFailed onRetry={retry} />;
+  else if (stuck) content = <RenewFailed onRetry={renew} />;
+  else if (invite && mine) content = <InviteExpired renewing={renewing} onRenew={renew} />;
+  else if (invite) content = <AskOwner owner={owner?.nickname} onClose={onClose} />;
+
   return (
-    <Dialog onClose={onClose} labelledBy="invite-title" sheet={!code} className={`bg-white ${width}`}>
+    <Dialog key="invite" onClose={onClose} labelledBy="invite-title" sheet={!code} className={`bg-white ${width}`}>
       <DialogHeader id="invite-title" title="초대하기" sheet={!code} onClose={onClose} />
       {invite && code ? (
         <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 pt-3 pb-5 sm:gap-5 sm:px-[31px] sm:pt-5 sm:pb-[31px]">
-          <InviteLink code={code} className="bg-field" />
-          {mine && <LinkRolePicker roomId={roomId} first={invite.linkRole} onChanged={onChanged} />}
+          {outdated ? <InviteLinkLoading className="shrink-0 bg-field" /> : <InviteLink code={code} className="bg-field" />}
+          {mine && (
+            <LinkRolePicker
+              roomId={roomId}
+              first={invite.linkRole}
+              onChanged={(linkRole) => {
+                setInvite({ ...invite, linkRole }); // 일행 창에 다녀와도 고른 것이 보이게 한다
+                onChanged();
+              }}
+            />
+          )}
           <div className="h-px shrink-0 bg-line" />
-          <MemberList members={members} myMemberId={myMemberId} onlineMemberIds={onlineMemberIds} />
+          <MemberList
+            members={shown}
+            myMemberId={myMemberId}
+            onlineMemberIds={onlineMemberIds}
+            onManage={mine ? (memberId) => setPicked({ memberId, removing: false }) : undefined}
+          />
         </div>
       ) : (
         <div className="flex flex-col gap-4 px-4 pt-4 pb-[38px] sm:gap-[18px] sm:px-[31px] sm:pt-[18px] sm:pb-[31px]">{content}</div>

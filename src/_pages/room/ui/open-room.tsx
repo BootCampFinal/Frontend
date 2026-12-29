@@ -242,6 +242,7 @@ export function OpenRoom({ state, justCreated, onReload }: Props) {
       {dialog === "invite" && (
         <InviteDialog
           roomId={room.id}
+          version={state.version}
           members={members}
           myMemberId={myMemberId}
           onClose={() => setDialog("none")}
