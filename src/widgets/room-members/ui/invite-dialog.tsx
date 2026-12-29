@@ -12,13 +12,14 @@ type Props = {
   roomId: number;
   members: RoomState["members"];
   myMemberId: number;
+  onlineMemberIds: number[];
   onClose: () => void;
   /** 회의실 내용을 바꿨다. 회의실 상태를 다시 받아야 한다. */
   onChanged: () => void;
 };
 
 /** 초대와 일행 창(S-05). 열려 있는 동안에만 그린다. */
-export function InviteDialog({ roomId, members, myMemberId, onClose, onChanged }: Props) {
+export function InviteDialog({ roomId, members, myMemberId, onlineMemberIds, onClose, onChanged }: Props) {
   const { invite, failed, retry } = useInvite(roomId);
   const owner = members.find(({ role }) => role === "OWNER");
   const mine = owner?.id === myMemberId;
@@ -56,7 +57,7 @@ export function InviteDialog({ roomId, members, myMemberId, onClose, onChanged }
           <InviteLink code={code} className="bg-field" />
           {mine && <LinkRolePicker roomId={roomId} first={invite.linkRole} onChanged={onChanged} />}
           <div className="h-px shrink-0 bg-line" />
-          <MemberList members={members} myMemberId={myMemberId} />
+          <MemberList members={members} myMemberId={myMemberId} onlineMemberIds={onlineMemberIds} />
         </div>
       ) : (
         <div className="flex flex-col gap-4 px-4 pt-4 pb-[38px] sm:gap-[18px] sm:px-[31px] sm:pt-[18px] sm:pb-[31px]">{content}</div>

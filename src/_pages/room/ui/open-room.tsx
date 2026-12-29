@@ -5,7 +5,7 @@ import { canEdit, type RoomState } from "@/entities/room";
 import { firstDay, tripDates, tripText } from "@/shared/lib";
 import { PrimaryButton } from "@/shared/ui";
 import { PlaceList, PlaceSearch } from "@/widgets/place-folders";
-import { CreatedDialog, InviteDialog } from "@/widgets/room-members";
+import { CreatedDialog, InviteDialog, OnlineMembers } from "@/widgets/room-members";
 import { DayList } from "./day-list";
 
 type View = "map" | "plan" | "places";
@@ -67,10 +67,13 @@ export function OpenRoom({ state, justCreated, onReload }: Props) {
             </span>
           </p>
         )}
+        <div className="ml-2 shrink-0 lg:ml-auto">
+          <OnlineMembers {...state} />
+        </div>
         <PrimaryButton
           icon="link"
           onClick={openInvite}
-          className="ml-2 h-11 max-lg:w-11 max-lg:gap-0 max-lg:px-0 lg:ml-auto max-lg:[&>img]:size-5"
+          className="ml-2.5 h-11 max-lg:w-11 max-lg:gap-0 max-lg:px-0 lg:ml-0 max-lg:[&>img]:size-5"
         >
           <span className="max-lg:sr-only">초대하기</span>
         </PrimaryButton>
@@ -144,6 +147,7 @@ export function OpenRoom({ state, justCreated, onReload }: Props) {
           members={members}
           myMemberId={myMemberId}
           onClose={() => setDialog("none")}
+          onlineMemberIds={state.onlineMemberIds}
           onChanged={onReload}
         />
       )}
