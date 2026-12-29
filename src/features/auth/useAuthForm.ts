@@ -28,7 +28,7 @@ export function useAuthForm<Values extends Record<string, string>>(
     const found = check(values);
     const firstWrong = Object.keys(values).find((name) => found[name]);
     setSubmitted(true);
-    // 한계: 서버를 아직 부르지 않는다. 이슈 4번의 서버 호출 함수가 생기면 여기서 API-01, API-02를 부른다.
+    // 한계: 서버를 아직 부르지 않는다. 5번 이슈의 다음 PR에서 API-01, API-02를 여기에 잇는다.
     setPassed(!firstWrong);
     if (firstWrong) event.currentTarget.querySelector<HTMLInputElement>(`[name="${firstWrong}"]`)?.focus();
   }
