@@ -1,14 +1,21 @@
+import Image from "next/image";
+import type { ReactNode } from "react";
+import { RoomDraft } from "@/features/create-room";
 import { AccountMenu } from "./account-menu";
-import { EmptyRooms } from "./empty-rooms";
+import { MyRooms } from "./my-rooms";
 
-// 한계: 늘 빈 화면이다. API-07을 연결하면 목록이 비었을 때만 보여 준다.
-export function RoomsPage() {
+/** 내 회의실(S-02). 만들기 창(/rooms/new)이 위에 떠도 뒤에 그대로 보이도록 두 주소의 틀로 쓴다. */
+export function RoomsPage({ children }: { children: ReactNode }) {
   return (
-    <main className="relative flex min-h-dvh items-center justify-center bg-page px-6 py-16">
-      <div className="absolute top-4 right-6">
+    <div className="flex min-h-dvh flex-col bg-page">
+      <header className="flex h-14 items-center justify-between border-b border-line bg-white px-5 sm:h-[77px] sm:pr-[46px] sm:pl-[44px]">
+        <Image src="/images/logo.svg" alt="미정" width={91} height={34} />
         <AccountMenu />
-      </div>
-      <EmptyRooms />
-    </main>
+      </header>
+      <main className="flex flex-1 flex-col">
+        <MyRooms />
+      </main>
+      <RoomDraft>{children}</RoomDraft>
+    </div>
   );
 }

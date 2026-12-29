@@ -3,28 +3,58 @@
 /* 피그마의 색과 글자 크기. 이름 뒤 주석은 피그마에서 쓰는 이름이다. */
 @theme {
   --color-navy: #252d71; /* 브랜드/네이비 */
+  --color-navy-soft: #edf0fa; /* 브랜드/연네이비 */
   --color-ink-strong: #1b1e2a; /* 텍스트/제목 */
   --color-ink: #242932; /* 텍스트/기본 */
   --color-ink-soft: #596574; /* 텍스트/보조 */
   --color-ink-faint: #69707c; /* 텍스트/흐림 */
   --color-line: #e2e6ec; /* 선/기본 */
   --color-danger: #c93a2b; /* 상태/위험 */
+  --color-danger-soft: #fdecea; /* 상태/위험-바탕 */
   --color-page: #f2f4f5; /* 배경/페이지 */
+  --color-tile: #f5f6f8; /* 배경/축제 */
+
+  /* 티켓. ink가 붙은 것이 글자색이다. */
+  --color-apricot: #ffe9d7; /* 티켓/살구 */
+  --color-apricot-ink: #9a5226;
+  --color-sky: #e0eefb; /* 티켓/하늘 */
+  --color-sky-ink: #2f6899;
+  --color-green: #ddf2e4; /* 티켓/초록 */
+  --color-green-ink: #24704f;
+  --color-teal: #cfeeee; /* 티켓/청록 */
+  --color-teal-ink: #0f6a70;
+  --color-yellow: #fff0c2; /* 티켓/노랑 */
+  --color-yellow-ink: #7d5b00;
 
   --font-sans: var(--font-noto), "Malgun Gothic", sans-serif;
 
+  --text-screen: 31.3px; /* 화면 제목 */
+  --text-screen--line-height: 40.7px;
+  --text-screen--letter-spacing: -0.02em;
+  --text-route: 30px; /* 티켓의 큰 글자 */
+  --text-route--line-height: 37.5px;
+  --text-route--letter-spacing: -0.02em;
   --text-title: 29px; /* 제목/섹션 */
   --text-title--line-height: 39.2px;
   --text-title--letter-spacing: -0.02em;
   --text-notice: 24px; /* 제목/안내 */
   --text-notice--line-height: 32px;
   --text-notice--letter-spacing: -0.02em;
+  --text-panel: 21px; /* 제목/패널 */
+  --text-panel--line-height: 28.4px;
+  --text-panel--letter-spacing: -0.02em;
+  --text-card: 16px; /* 본문/카드 제목 */
+  --text-card--line-height: 24.8px;
   --text-body: 15px; /* 본문 */
   --text-body--line-height: 23.3px;
   --text-label: 14px; /* 보조 */
   --text-label--line-height: 21.7px;
   --text-caption: 13px; /* 캡션 */
   --text-caption--line-height: 20.8px;
+  --text-tag: 12px; /* 캡션/태그 */
+  --text-tag--line-height: 17.4px;
+
+  --shadow-dialog: 0 16px 24px #1b1e2a29; /* 창 그림자 */
 
   /* 두리번거리는 핀 (_pages/rooms/ui/looking-pin). 한 바퀴가 6초다. */
   --animate-pin-sway: pin-sway 3s ease-in-out -1.5s infinite alternate;
