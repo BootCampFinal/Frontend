@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
+import { Noto_Sans_KR } from "next/font/google";
 import "./globals.css";
+
+const noto = Noto_Sans_KR({ weight: ["400", "700"], preload: false, variable: "--font-noto" });
 
 export const metadata: Metadata = {
   title: "미정(美定)",
@@ -8,8 +11,8 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="ko">
-      <body>{children}</body>
+    <html lang="ko" className={noto.variable}>
+      <body className="bg-white font-sans text-ink">{children}</body>
     </html>
   );
 }
