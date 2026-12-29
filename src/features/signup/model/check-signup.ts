@@ -2,7 +2,7 @@ import { textLength, type Errors } from "@/shared/lib";
 
 type SignupValues = { email: string; password: string; passwordAgain: string; nickname: string };
 
-const MESSAGES = {
+export const MESSAGES = {
   email: "이메일 주소를 다시 확인해 주세요.",
   password: "8자 이상 적어 주세요.",
   nickname: "2자에서 10자까지 적어 주세요.",
