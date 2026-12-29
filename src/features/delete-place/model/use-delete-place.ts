@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { Place } from "@/entities/place";
 import type { RoomState } from "@/entities/room";
 import { ApiError } from "@/shared/api";
@@ -18,11 +18,13 @@ type Options = { state: RoomState; onToast: (toast?: ToastContent) => void; onCh
 export function useDeletePlace({ state, onToast, onChanged }: Options) {
   const { room, version } = state;
   const [deletions, setDeletions] = useState<Deletion[]>([]);
+  const failures = useRef(0);
   // 지운 것이 회의실 상태에 들어올 때까지만 숨긴다. 화면의 버전을 올리지는 않는다 (08 0.1)
   const isWaiting = ({ savedAt }: Deletion) => savedAt === undefined || savedAt > version;
 
   async function remove(place: Place) {
     const placeId = place.id;
+    const before = failures.current;
     const saved = (savedAt: number) => setDeletions((list) => list.map((each) => (each.placeId === placeId ? { ...each, savedAt } : each)));
     onToast(undefined);
     setDeletions((list) => [...list.filter(isWaiting), { placeId }]);
@@ -32,11 +34,13 @@ export function useDeletePlace({ state, onToast, onChanged }: Options) {
       if (error instanceof ApiError && error.code === "NOT_FOUND") saved(version + 1); // 그사이 다른 사람이 먼저 지웠다
       else {
         setDeletions((list) => list.filter((each) => each.placeId !== placeId));
+        failures.current++;
         onChanged(); // 권한이 바뀌었을 수 있다
         return onToast({ text: "후보지를 지우지 못했어요", onRetry: () => remove(place) });
       }
     }
     onChanged();
+    if (failures.current > before) return; // 그사이 다른 것을 지우지 못했으면 그 알림과 「다시 하기」를 덮지 않는다
     // 한계: 「되돌리기」 버튼은 27번 이슈에서 넣는다
     onToast({ icon: "trash-white", text: `${withObject(place.name)} 지웠어요` });
   }

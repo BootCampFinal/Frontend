@@ -48,6 +48,8 @@ const folder = () => screen.getByRole("region", { name: "후보지" });
 const toast = () => screen.getAllByRole("status").at(-1);
 const openMenu = (name: string) => userEvent.click(within(folder()).getByRole("button", { name: `${name} 메뉴` }));
 const menuItem = () => screen.getByRole("button", { name: /^지우기/ });
+const failure = (status = 500, code = "INTERNAL_ERROR") =>
+  Response.json({ success: false, data: null, error: { code, message: "", fieldErrors: [] } }, { status });
 async function remove(name: string) {
   await openMenu(name);
   await userEvent.click(menuItem());
@@ -104,8 +106,38 @@ test("잇따라 지워도 하나만 실패하면 그것만 다시 나타난다",
   await remove("태종대");
   accept({ undoId: 5, version: 2 });
   await remove("감천마을");
-  first.resolve(Response.json({ success: false, data: null, error: { code: "INTERNAL_ERROR", message: "", fieldErrors: [] } }, { status: 500 }));
+  first.resolve(failure());
   expect(await screen.findByText("핀: 태종대, 해운대 / 일정 2")).toBeInTheDocument();
+});
+
+test("잇따라 지우다가 앞의 것이 실패하면, 뒤의 것이 지워져도 실패 알림이 남는다", async () => {
+  render(room());
+  const [first, second] = [Promise.withResolvers<Response>(), Promise.withResolvers<Response>()];
+  server.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
+  await remove("태종대");
+  await remove("감천마을");
+  first.resolve(failure());
+  await waitFor(() => expect(toast()).toHaveTextContent("후보지를 지우지 못했어요"));
+  await act(async () => second.resolve(Response.json({ success: true, data: { undoId: 5, version: 2 }, error: null })));
+  await waitFor(() => expect(onReload).toHaveBeenCalledTimes(2));
+  expect(toast()).toHaveTextContent("후보지를 지우지 못했어요");
+  accept({ undoId: 6, version: 3 });
+  await userEvent.click(screen.getByRole("button", { name: "다시 하기" }));
+  await waitFor(() => expect(toast()).toHaveTextContent("태종대를 지웠어요"));
+});
+
+test("일정에서 옮기는 중에 그 후보지를 지우면, 옮기지 못했다고 알리지 않는다", async () => {
+  render(room());
+  const { promise, resolve } = Promise.withResolvers<Response>();
+  server.mockReturnValueOnce(promise);
+  await userEvent.click(within(plan()).getAllByRole("button", { name: "태종대 메뉴" })[0]);
+  await userEvent.click(screen.getByRole("button", { name: "아래로 옮기기" }));
+  accept({ undoId: 5, version: 2 });
+  await remove("태종대");
+  await waitFor(() => expect(toast()).toHaveTextContent("태종대를 지웠어요"));
+  await act(async () => resolve(failure(404, "NOT_FOUND")));
+  await waitFor(() => expect(onReload).toHaveBeenCalledTimes(2));
+  expect(toast()).toHaveTextContent("태종대를 지웠어요");
 });
 
 test.each([
@@ -135,11 +167,16 @@ test("보기만 하는 사람에게는 지우기가 보이지 않는다", () => 
   expect(screen.queryByRole("button", { name: /메뉴|지우기/ })).not.toBeInTheDocument();
 });
 
-test("날짜에 담는 중에 그 후보지가 지워지면 일정에도 보이지 않는다", () => {
-  const { result, rerender } = renderHook((now: RoomState) => useDropPlace({ state: now, onToast: vi.fn(), onChanged: onReload }), { initialProps: state });
-  server.mockReturnValue(new Promise(() => {}));
+test("날짜에 담는 중에 그 후보지가 지워지면 일정에도 보이지 않고, 담지 못했다고 알리지 않는다", async () => {
+  const onToast = vi.fn();
+  const { promise, resolve } = Promise.withResolvers<Response>();
+  const { result, rerender } = renderHook((now: RoomState) => useDropPlace({ state: now, onToast, onChanged: onReload }), { initialProps: state });
+  server.mockReturnValueOnce(promise);
   act(() => void result.current.drop(3, { dayNumber: 1, beforeItemId: null }));
   expect(result.current.items).toHaveLength(4);
   rerender({ ...state, places: state.places.slice(0, 2) });
   expect(result.current.items).toEqual(state.planItems);
+  await act(async () => resolve(failure(404, "NOT_FOUND")));
+  await waitFor(() => expect(result.current.saving).toBe(false));
+  expect(onToast).not.toHaveBeenCalledWith(expect.objectContaining({ text: "날짜에 담지 못했어요" }));
 });
