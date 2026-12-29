@@ -1,6 +1,8 @@
 const HOME = "/rooms";
 const BASE = "http://mijeong.invalid";
-export const isEntry = (pathname: string) => pathname === "/login" || pathname === "/signup";
+const isEntry = (pathname: string) => pathname === "/login" || pathname === "/signup";
+/** 로그인하지 않아도 볼 수 있는 화면. 초대받은 사람에게는 로그인하기 전에 회의실 이름부터 보여 준다. */
+export const isOpenToAll = (pathname: string) => isEntry(pathname) || pathname.startsWith("/i/");
 
 /** `URL.parse`는 iOS 17 이하에 없어서 쓰지 않는다. */
 function parse(next: string) {

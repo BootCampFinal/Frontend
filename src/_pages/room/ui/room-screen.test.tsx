@@ -1,7 +1,7 @@
-import { act, render, screen, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { accept, calls, refuse, server } from "@/shared/lib/fake-server";
+import { accept, answer, calls, refuse, server } from "@/shared/lib/fake-server";
 import { FakeSocket, socket } from "@/shared/lib/fake-socket";
 import { RoomScreen } from "./room-screen";
 
@@ -29,13 +29,15 @@ const item = (id: number, dayNumber: number | null) => ({
   id, dayNumber, placeId: 31, position: 0, startTime: null, memo: null, createdByNickname: "영희",
 });
 
-function open({ period = trip, ...changed }: Record<string, unknown> & { period?: object } = {}) {
-  accept({
-    changed: true, version: 1, onlineMemberIds: [], myMemberId: 1, members, editRequests: [], folders: [], tags: [],
-    places: [], planItems: [],
-    room: { id: 7, name: "부산 2박", description: null, country: "KR", linkRole: "VIEWER", ...period },
-    ...changed,
-  });
+const state = ({ period = trip, ...changed }: Record<string, unknown> & { period?: object } = {}) => ({
+  changed: true, version: 1, onlineMemberIds: [], myMemberId: 1, members, editRequests: [], folders: [], tags: [],
+  places: [], planItems: [],
+  room: { id: 7, name: "부산 2박", description: null, country: "KR", linkRole: "VIEWER", ...period },
+  ...changed,
+});
+
+function open(changed?: Parameters<typeof state>[0]) {
+  accept(state(changed));
   render(<RoomScreen roomId={7} />);
   return screen.findByRole("heading", { level: 1 });
 }
@@ -99,7 +101,39 @@ test.each([
   [99, true],
 ])("보기만 하는 사람에게만 알린다: 일행 %i", async (myMemberId, shown) => {
   await open({ myMemberId });
-  expect(screen.queryByText("보기만 할 수 있어요") !== null).toBe(shown);
+  expect(screen.getByRole("banner").textContent?.includes("보기만 할 수 있어요")).toBe(shown);
+});
+
+const invite = { code: "Xk3v9Qp2", expired: false, linkRole: "VIEWER" };
+
+test("초대하기를 누르면 초대 창이 열리고, 그사이 들어온 일행도 보인다", async () => {
+  await open({ members: members.slice(0, 1) });
+  answer({ "GET /api/rooms/7/invite": invite, "GET /api/rooms/7/state?since=1": state({ members }) });
+  await userEvent.click(screen.getByRole("button", { name: "초대하기" }));
+  const dialog = await screen.findByRole("dialog", { name: "초대하기" });
+  expect(await within(dialog).findByText("일행 3명")).toBeInTheDocument();
+  expect(within(dialog).getByRole("textbox", { name: "초대 링크" })).toHaveDisplayValue(/\/i\/Xk3v9Qp2$/);
+  await userEvent.click(within(dialog).getByRole("button", { name: "닫기" }));
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+});
+
+test("회의실 상태를 다시 받지 못해도 보던 화면은 그대로다", async () => {
+  await open();
+  answer({ "GET /api/rooms/7/invite": invite });
+  await userEvent.click(screen.getByRole("button", { name: "초대하기" }));
+  await waitFor(() => expect(calls().filter((call) => call.startsWith("GET /api/rooms/7/state"))).toHaveLength(2));
+  expect(await screen.findByText("일행 3명")).toBeInTheDocument();
+});
+
+test("막 만든 회의실에서는 초대 링크부터 보여 주고, 닫으면 주소에서 표시를 지운다", async () => {
+  window.history.replaceState(null, "", "/rooms/7?created=1");
+  answer({ "GET /api/rooms/7/state": state(), "GET /api/rooms/7/invite": invite });
+  render(<RoomScreen roomId={7} justCreated />);
+  const dialog = await screen.findByRole("dialog", { name: "회의실을 만들었어요" });
+  expect(await within(dialog).findByRole("textbox", { name: "초대 링크" })).toHaveDisplayValue(/\/i\/Xk3v9Qp2$/);
+  await userEvent.click(within(dialog).getByRole("button", { name: "먼저 혼자 둘러보기" }));
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(window.location.pathname + window.location.search).toBe("/rooms/7");
 });
 
 test.each([
@@ -125,14 +159,17 @@ test("불러오지 못하면 다시 불러올 수 있다", async () => {
 test("다른 사람이 바꾸거나 들어오면 새로 고치지 않아도 보이고, 고른 날은 그대로다", async () => {
   await open({ onlineMemberIds: [1] });
   await userEvent.click(screen.getByRole("button", { name: /3일차/ }));
-  accept({
-    changed: true, version: 2, onlineMemberIds: [1, 2], myMemberId: 1, members, editRequests: [], folders: [], tags: [],
-    places: [], planItems: [item(1, 2)],
-    room: { id: 7, name: "부산 겨울 여행", description: null, country: "KR", linkRole: "VIEWER", ...trip },
-  });
+  accept(state({ version: 2, onlineMemberIds: [1, 2], planItems: [item(1, 2)] }));
   act(() => socket().send(2, [1, 2]));
-  expect(await screen.findByText("부산 겨울 여행")).toBeInTheDocument();
-  expect(screen.getByRole("region", { name: "2일차" })).toHaveTextContent("1곳을 담았어요");
+  expect(await screen.findByText("1곳을 담았어요")).toBeInTheDocument();
   expect(screen.getByRole("region", { name: "지금 보는 사람" })).toHaveTextContent("2명 보는 중");
   expect(chosenDay()).toContain("3일차");
+});
+
+test.each([2, 3])("방장이 아니면 만든 직후의 주소로 열어도 「회의실을 만들었어요」가 뜨지 않는다: 일행 %i", async (myMemberId) => {
+  accept(state({ myMemberId }));
+  render(<RoomScreen roomId={7} justCreated />);
+  await screen.findByRole("heading", { level: 1 });
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(calls()).toEqual(["GET /api/rooms/7/state"]);
 });

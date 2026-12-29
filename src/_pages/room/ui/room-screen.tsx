@@ -6,10 +6,10 @@ import { OpenRoom } from "./open-room";
 import { RoomLoading } from "./room-loading";
 
 /** 회의실 화면(S-04). 회의실 상태(API-11)를 여기서 받아 각 기능에 넘긴다. */
-export function RoomScreen({ roomId }: { roomId: number }) {
-  const { state, problem, retry } = useRoomState(roomId);
+export function RoomScreen({ roomId, justCreated = false }: { roomId: number; justCreated?: boolean }) {
+  const { state, problem, retry, reload } = useRoomState(roomId);
 
   if (problem === "closed") return <RoomNotFound />;
-  if (problem === "failed") return <RoomLoadFailed onRetry={retry} />;
-  return state ? <OpenRoom state={state} /> : <RoomLoading />;
+  if (state) return <OpenRoom state={state} justCreated={justCreated} onReload={reload} />;
+  return problem === "failed" ? <RoomLoadFailed onRetry={retry} /> : <RoomLoading />;
 }

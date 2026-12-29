@@ -25,7 +25,7 @@ test("로그인하지 않고 열면 보던 주소를 들고 로그인 화면으�
   await waitFor(() => expect(router.replace).toHaveBeenCalledExactlyOnceWith("/login?next=%2Frooms%2F3%3Fday%3D2"));
 });
 
-test("로그인 화면에서는 로그인 화면으로 다시 보내지 않는다", async () => {
-  await askLoggedOut("/login?next=%2Frooms%2F3");
+test.each(["/login?next=%2Frooms%2F3", "/signup", "/i/Xk3v9Qp2"])("로그인하지 않아도 보는 화면에서는 로그인 화면으로 보내지 않는다: %s", async (address) => {
+  await askLoggedOut(address);
   expect(router.replace).not.toHaveBeenCalled();
 });

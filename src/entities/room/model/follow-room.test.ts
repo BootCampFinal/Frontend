@@ -19,11 +19,11 @@ function hold() {
   return (data: unknown) => arrive(data);
 }
 const shown = () => onState.mock.lastCall?.[0];
-let leave: () => void;
+let room7: ReturnType<typeof followRoom>;
 
 async function start() {
   accept(room(5, "부산", [1]));
-  leave = followRoom(7, { onState, onProblem });
+  room7 = followRoom(7, { onState, onProblem });
   await settle();
   socket().onopen?.();
   socket().send(5);
@@ -40,7 +40,7 @@ beforeEach(() => {
   onProblem.mockReset();
 });
 afterEach(() => {
-  leave();
+  room7.stop();
   vi.unstubAllGlobals();
   vi.useRealTimers();
 });
@@ -108,7 +108,7 @@ test("회의실을 떠나면 연결을 닫고, 늦게 온 응답은 버린다", 
   await start();
   const late = hold();
   socket().send(6);
-  leave();
+  room7.stop();
   onState.mockClear();
   late(room(6, "제주"));
   await settle();
@@ -116,10 +116,21 @@ test("회의실을 떠나면 연결을 닫고, 늦게 온 응답은 버린다", 
   expect(onState).not.toHaveBeenCalled();
 });
 
+test("바로 다시 받을 수 있고, 이미 받는 중이면 또 부르지 않는다", async () => {
+  await start();
+  const arrive = hold();
+  room7.reload();
+  room7.reload();
+  expect(calls().slice(1)).toEqual(["GET /api/rooms/7/state?since=5"]);
+  arrive(room(6, "제주"));
+  await settle();
+  expect(shown().room.name).toBe("제주");
+});
+
 test("불러오기 전에 떠나면 연결하지 않는다", async () => {
   accept(room(5, "부산"));
-  leave = followRoom(7, { onState, onProblem });
-  leave();
+  room7 = followRoom(7, { onState, onProblem });
+  room7.stop();
   await settle();
   expect(FakeSocket.all).toHaveLength(0);
 });

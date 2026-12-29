@@ -1,7 +1,7 @@
 import { expect, test, vi } from "vitest";
 import { entryPath, safeReturnTo } from "./return-to";
 
-test.each(["/rooms/3", "/rooms/3?day=2#memo", "/invite/abc"])("우리 사이트 안의 주소는 그대로 쓴다: %s", (next) => {
+test.each(["/rooms/3", "/rooms/3?day=2#memo", "/i/Xk3v9Qp2"])("우리 사이트 안의 주소는 그대로 쓴다: %s", (next) => {
   expect(safeReturnTo(next)).toBe(next);
 });
 

@@ -1,8 +1,8 @@
 import Image from "next/image";
 import { useState } from "react";
 import { countDays, isoDate, monthDays, spokenDate, stayText, today, type Period } from "@/shared/lib";
-import { isTooLong, type Warning } from "../model/check-room";
-import { WarningBox } from "./warning-box";
+import { WarningBox, type Warning } from "@/shared/ui";
+import { isTooLong } from "../model/check-room";
 
 type Props = { period: Period; warning?: Warning; onChange: (period: Period) => void };
 
