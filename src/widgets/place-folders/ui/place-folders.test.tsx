@@ -10,11 +10,13 @@ import { PlaceSearch } from "./place-search";
 
 const onChanged = vi.fn();
 const onToast = vi.fn();
+const onFound = vi.fn();
 
 beforeEach(() => {
   server.mockReset();
   onChanged.mockReset();
   onToast.mockReset();
+  onFound.mockReset();
   localStorage.clear();
   vi.stubGlobal("fetch", server);
 });
@@ -34,7 +36,7 @@ const place = (id: number, name: string, folderId: number, tagId = 21): Place =>
 });
 
 function openSearch({ folders = [basic, sea], places = [] as Place[] } = {}) {
-  return render(<PlaceSearch roomId={7} folders={folders} places={places} onBack={vi.fn()} onChanged={onChanged} />);
+  return render(<PlaceSearch roomId={7} folders={folders} places={places} onBack={vi.fn()} onFound={onFound} onChanged={onChanged} />);
 }
 const type = (text: string) => userEvent.type(screen.getByRole("textbox", { name: "장소 이름" }), text);
 const url = (q: string, page = 1) => `GET /api/rooms/7/place-search?${new URLSearchParams({ q, page: `${page}` })}`;
@@ -96,7 +98,7 @@ test("고른 폴더를 회의실마다 기억하고, 그 폴더가 지워졌으�
   const second = openSearch();
   await type("협재");
   expect(await screen.findByRole("combobox")).toHaveDisplayValue("바다");
-  second.rerender(<PlaceSearch roomId={7} folders={[basic]} places={[]} onBack={vi.fn()} onChanged={onChanged} />);
+  second.rerender(<PlaceSearch roomId={7} folders={[basic]} places={[]} onBack={vi.fn()} onFound={onFound} onChanged={onChanged} />);
   expect(screen.getByRole("combobox")).toHaveDisplayValue("기본 폴더");
 });
 
@@ -294,4 +296,22 @@ test("보기만 하는 사람은 폴더를 골라 볼 수만 있다", async () =
   await userEvent.click(screen.getByRole("button", { name: "바다" }));
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual(["전체", "바다"]);
+});
+
+test("보이는 결과를 지도에 넘기고, 화면을 닫으면 비운다", async () => {
+  const { unmount } = openSearch();
+  accept({ items: [found(1), found(2)], hasNext: false });
+  await type("제주");
+  await waitFor(() => expect(onFound).toHaveBeenLastCalledWith([found(1), found(2)]));
+  unmount();
+  expect(onFound).toHaveBeenLastCalledWith([]);
+});
+
+test("결과가 없으면 지도에 아무것도 넘기지 않는다", async () => {
+  const { unmount } = openSearch();
+  accept({ items: [], hasNext: false });
+  await type("없는곳");
+  await screen.findAllByText("검색 결과가 없습니다");
+  unmount();
+  expect(onFound).not.toHaveBeenCalled();
 });
