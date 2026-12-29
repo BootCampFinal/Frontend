@@ -39,6 +39,9 @@ jobs:
       - name: 설치
         if: steps.app.outputs.ready == 'true'
         run: npm ci
+      - name: 폴더 사이 import 검사
+        if: steps.app.outputs.ready == 'true'
+        run: npm run fsd
       - name: 코드 검사
         if: steps.app.outputs.ready == 'true'
         run: npm run lint
