@@ -1,0 +1,189 @@
+import Image from "next/image";
+import Link from "next/link";
+import { useState, type ReactNode } from "react";
+import { canEdit, type RoomState } from "@/entities/room";
+import { firstDay, tripDates, tripText } from "@/shared/lib";
+import { PrimaryButton, Toast, type ToastContent } from "@/shared/ui";
+import { DayPlan } from "@/widgets/day-plan";
+import { PlaceList, PlaceSearch } from "@/widgets/place-folders";
+import { CreatedDialog, InviteDialog, OnlineMembers } from "@/widgets/room-members";
+
+type View = "map" | "plan" | "places";
+
+type Props = { state: RoomState; justCreated: boolean; onReload: () => void };
+
+/** 불러온 회의실. 넓은 화면은 세 칸을 나란히, 좁은 화면은 하나씩 보여 준다. */
+export function OpenRoom({ state, justCreated, onReload }: Props) {
+  const { room, folders, tags, places, planItems, members, myMemberId } = state;
+  const editable = canEdit(state);
+  const owner = members.some(({ id, role }) => id === myMemberId && role === "OWNER");
+  // 방장이 만든 직후의 주소를 그대로 보내면 다른 일행도 연다
+  const [dialog, setDialog] = useState(justCreated && owner ? "created" : "none");
+  const [view, setView] = useState<View>("plan");
+  const [search, setSearch] = useState<"never" | "open" | "closed">("never");
+  const [picked, setPicked] = useState<number>();
+  const [toast, setToast] = useState<ToastContent>();
+  const dates = tripDates(room);
+  // 다른 사람이 기간을 줄여 고른 날이 없어지면 마지막 날을 고른다
+  const day = Math.min(picked ?? firstDay(dates), dates.length);
+
+  function openInvite() {
+    setDialog("invite");
+    onReload(); // 그사이 들어온 일행이 있을 수 있다
+  }
+
+  function closeCreated() {
+    setDialog("none");
+    window.history.replaceState(null, "", `/rooms/${room.id}`); // 새로 고쳐도 다시 뜨지 않게 한다
+  }
+
+  const searching = editable && search === "open";
+  // 좁은 화면에서는 장소 찾기가 한 화면을 다 쓴다
+  const top = searching && view === "places" ? "max-lg:hidden" : "";
+  const panel = (name: View) => (view === name ? "" : "max-lg:hidden");
+
+  return (
+    <div className="flex h-dvh flex-col bg-white">
+      <header
+        className={`flex h-[60px] shrink-0 items-center pr-4 pl-1.5 lg:h-[77px] lg:gap-[18px] lg:border-b lg:border-line lg:pr-6 lg:pl-8 ${top}`}
+      >
+        <Link
+          href="/rooms"
+          aria-label="내 회의실로 가기"
+          className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-[11px] focus-visible:outline-2 focus-visible:outline-navy"
+        >
+          <Image src="/images/icons/back.svg" alt="" width={24} height={24} className="lg:hidden" />
+          <Image src="/images/logo.svg" alt="" width={91} height={34} className="mr-[5px] max-lg:hidden" />
+        </Link>
+        <div className="h-8 w-px shrink-0 bg-line max-lg:hidden" />
+        <div className="min-w-0 max-lg:flex-1">
+          <h1 className="truncate text-card font-bold lg:text-panel">{room.name}</h1>
+          <p className="truncate text-tag text-ink-soft lg:text-caption">{tripText(room)}</p>
+        </div>
+        {!editable && (
+          <p className="ml-2 flex h-[30px] shrink-0 items-center gap-1.5 rounded-lg bg-tile px-2.5 text-caption font-bold text-ink-soft lg:ml-0">
+            <Image src="/images/icons/eye.svg" alt="" width={15} height={15} />
+            <span>
+              보기만<span className="max-sm:sr-only"> 할 수 있어요</span>
+            </span>
+          </p>
+        )}
+        <div className="ml-2 shrink-0 lg:ml-auto">
+          <OnlineMembers {...state} />
+        </div>
+        <PrimaryButton
+          icon="link"
+          onClick={openInvite}
+          className="ml-2.5 h-11 max-lg:w-11 max-lg:gap-0 max-lg:px-0 lg:ml-0 max-lg:[&>img]:size-5"
+        >
+          <span className="max-lg:sr-only">초대하기</span>
+        </PrimaryButton>
+      </header>
+
+      <div className={`border-b border-line px-4 pt-1 pb-2 lg:hidden ${top}`}>
+        <div role="group" aria-label="보기 고르기" className="flex h-11 rounded-xl bg-tile p-1">
+          <ViewButton name="map" view={view} onPick={setView}>
+            지도
+          </ViewButton>
+          <ViewButton name="plan" view={view} onPick={setView}>
+            일정
+          </ViewButton>
+          <ViewButton name="places" view={view} onPick={setView}>
+            후보지 <span className="text-caption font-normal text-ink-faint">{places.length}</span>
+          </ViewButton>
+        </div>
+      </div>
+
+      <main className="flex min-h-0 flex-1">
+        <section
+          aria-labelledby="places-title"
+          className={`w-full shrink-0 border-line lg:w-[300px] lg:border-r ${panel("places")}`}
+        >
+          {searching ? (
+            <PlaceSearch
+              roomId={room.id}
+              folders={folders}
+              places={places}
+              onBack={() => setSearch("closed")}
+              onChanged={onReload}
+            />
+          ) : (
+            <PlaceList
+              roomId={room.id}
+              folders={folders}
+              tags={tags}
+              places={places}
+              dates={dates}
+              planItems={planItems}
+              editable={editable}
+              backFromSearch={search === "closed"}
+              onSearch={() => setSearch("open")}
+              onToast={setToast}
+              onChanged={onReload}
+            />
+          )}
+        </section>
+
+        <section
+          aria-labelledby="plan-title"
+          className={`w-full shrink-0 overflow-y-auto px-4 pt-[18px] pb-10 lg:w-[372px] ${panel("plan")}`}
+        >
+          <h2 id="plan-title" className="mb-3.5 flex min-h-[34px] items-center text-panel font-bold max-lg:sr-only">
+            일정
+          </h2>
+          <DayPlan
+            roomId={room.id}
+            version={state.version}
+            dates={dates}
+            items={planItems}
+            places={places}
+            tags={tags}
+            day={day}
+            editable={editable}
+            onPickDay={setPicked}
+            onToast={setToast}
+            onChanged={onReload}
+          />
+        </section>
+
+        {/* 한계: 카카오맵은 11번 이슈에서 여기에 넣는다. */}
+        <section
+          aria-label="지도"
+          className={`flex min-w-0 flex-1 flex-col items-center justify-center gap-3 bg-map ${panel("map")}`}
+        >
+          <Image src="/images/coral-map.svg" alt="" width={106} height={137} />
+          <p className="text-body font-bold">지도는 아직 준비 중이에요</p>
+        </section>
+      </main>
+
+      <Toast toast={toast} onToast={setToast} />
+      {dialog === "created" && <CreatedDialog room={room} onClose={closeCreated} />}
+      {dialog === "invite" && (
+        <InviteDialog
+          roomId={room.id}
+          members={members}
+          myMemberId={myMemberId}
+          onClose={() => setDialog("none")}
+          onlineMemberIds={state.onlineMemberIds}
+          onChanged={onReload}
+        />
+      )}
+    </div>
+  );
+}
+
+type ViewButtonProps = { name: View; view: View; onPick: (view: View) => void; children: ReactNode };
+
+function ViewButton({ name, view, onPick, children }: ViewButtonProps) {
+  const chosen = name === view;
+  return (
+    <button
+      type="button"
+      aria-pressed={chosen}
+      onClick={() => onPick(name)}
+      className={`flex flex-1 cursor-pointer items-center justify-center gap-[5px] rounded-[9px] text-label font-bold focus-visible:outline-2 focus-visible:outline-navy ${chosen ? "bg-white text-navy shadow-card" : "text-ink-soft"}`}
+    >
+      {children}
+    </button>
+  );
+}

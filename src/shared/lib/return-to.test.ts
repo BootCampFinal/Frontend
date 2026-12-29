@@ -1,7 +1,7 @@
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { entryPath, safeReturnTo } from "./return-to";
 
-test.each(["/rooms/3", "/rooms/3?day=2#memo", "/invite/abc"])("우리 사이트 안의 주소는 그대로 쓴다: %s", (next) => {
+test.each(["/rooms/3", "/rooms/3?day=2#memo", "/i/Xk3v9Qp2"])("우리 사이트 안의 주소는 그대로 쓴다: %s", (next) => {
   expect(safeReturnTo(next)).toBe(next);
 });
 
@@ -21,6 +21,15 @@ test.each([
   "/signup",
 ])("밖으로 나가거나 돌고 도는 주소는 회의실 목록으로 바꾼다: %j", (next) => {
   expect(safeReturnTo(next)).toBe("/rooms");
+});
+
+test("URL.parse가 없는 옛 브라우저(iOS 17 이하)에서도 돌아갈 주소를 고른다", () => {
+  const parse = vi.spyOn(URL, "parse").mockImplementation(() => {
+    throw new TypeError("URL.parse is not a function");
+  });
+  expect(safeReturnTo("/rooms/3")).toBe("/rooms/3");
+  expect(safeReturnTo("//")).toBe("/rooms");
+  parse.mockRestore();
 });
 
 test("돌아갈 곳이 회의실 목록이면 주소에 붙이지 않는다", () => {

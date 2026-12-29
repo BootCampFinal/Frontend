@@ -1,0 +1,161 @@
+"use client";
+
+import Image from "next/image";
+import { useState } from "react";
+import { PlaceCard, type Folder, type Place, type Tag } from "@/entities/place";
+import { dayName, daysText, type PlanItem } from "@/entities/plan-item";
+import { AddToPlanDialog } from "@/features/add-to-plan";
+import { FolderDialog } from "@/features/create-folder";
+import { MenuButton, type ToastContent } from "@/shared/ui";
+
+type Props = {
+  roomId: number;
+  folders: Folder[];
+  tags: Tag[];
+  places: Place[];
+  /** 여행하는 날들. 정하지 않았으면 비어 있다. */
+  dates: string[];
+  planItems: PlanItem[];
+  editable: boolean;
+  /** 장소 찾기에서 돌아왔으면 그 버튼에 초점을 돌려준다. */
+  backFromSearch: boolean;
+  onSearch: () => void;
+  onToast: (toast?: ToastContent) => void;
+  /** 폴더를 바꾸거나 날짜에 담았다. 회의실 상태를 다시 받아야 한다. */
+  onChanged: () => void;
+};
+
+/** 후보지 칸. 폴더를 고르면 그 폴더에 담은 곳만 보인다. */
+export function PlaceList({ roomId, folders, tags, places, dates, planItems, editable, backFromSearch, onSearch, onToast, onChanged }: Props) {
+  const [picked, setPicked] = useState<number>();
+  const [dialog, setDialog] = useState<{ folder?: Folder }>(); // folder가 있으면 이름 바꾸기, 없으면 새 폴더
+  const [planning, setPlanning] = useState<number>(); // 날짜에 담으려고 고른 후보지
+  // 디자인처럼 기본 폴더는 따로 보이지 않는다. 거기 담은 곳은 전체에서 본다
+  const made = folders.filter(({ isDefault }) => !isDefault);
+  const folder = made.find(({ id }) => id === picked); // 폴더가 지워지면 전체로 돌아간다
+  const shown = folder ? places.filter(({ folderId }) => folderId === folder.id) : places;
+
+  const planned = editable && places.find(({ id }) => id === planning); // 그사이 지워지면 창도 닫힌다
+
+  return (
+    <div className="flex h-full flex-col gap-[11px] overflow-y-auto px-4 pt-3.5 pb-10 lg:gap-3 lg:px-3 lg:pt-[18px] lg:pb-6">
+      <div className="flex min-h-[34px] shrink-0 items-center gap-[7px] max-lg:sr-only">
+        <h2 id="places-title" className="text-panel font-bold">
+          후보지
+        </h2>
+        <span className="rounded-md bg-navy-soft px-[7px] py-[2.3px] text-tag font-bold text-navy">{places.length}</span>
+      </div>
+
+      {/* 한계: 「직접」 버튼은 28번 이슈에서 이 버튼 옆에 넣는다. */}
+      {editable && (
+        <button
+          type="button"
+          autoFocus={backFromSearch}
+          onClick={onSearch}
+          className="flex h-12 shrink-0 cursor-pointer items-center justify-center gap-[7px] rounded-xl bg-navy-soft text-body font-bold text-navy hover:brightness-95 focus-visible:outline-2 focus-visible:outline-navy lg:h-[42px] lg:gap-1.5 lg:rounded-[11px] lg:text-label"
+        >
+          <Image src="/images/icons/search-navy.svg" alt="" width={18} height={18} />
+          장소 검색
+        </button>
+      )}
+
+      {(editable || made.length > 0) && (
+        <div role="group" aria-label="폴더" className="flex shrink-0 flex-wrap items-center gap-[7px] lg:gap-1.5">
+          <button type="button" aria-pressed={!folder} onClick={() => setPicked(undefined)} className={chip(!folder)}>
+            전체
+          </button>
+          {made.map(({ id, name }) => {
+            const chosen = id === folder?.id;
+            return (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={chosen}
+                title={chosen && editable ? "한 번 더 누르면 이름을 바꿀 수 있어요" : undefined}
+                onClick={() => {
+                  if (!chosen) setPicked(id);
+                  else if (editable) setDialog({ folder });
+                }}
+                className={chip(chosen)}
+              >
+                <Image src={`/images/icons/${chosen ? "folder-white" : "folder"}.svg`} alt="" width={13} height={13} className="size-[15px] shrink-0 lg:size-[13px]" />
+                <span className="truncate">{name}</span>
+              </button>
+            );
+          })}
+          {editable && (
+            <button
+              type="button"
+              aria-label="새 폴더 만들기"
+              onClick={() => setDialog({})}
+              className="flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-tile hover:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy lg:size-8"
+            >
+              <Image src="/images/icons/plus-soft.svg" alt="" width={15} height={15} />
+            </button>
+          )}
+        </div>
+      )}
+
+      {shown.length === 0 && (
+        <div className="flex flex-col items-center gap-2.5 rounded-[14px] border border-dashed border-ink-faint/50 px-3.5 py-[26px] text-center">
+          <Image src="/images/yellow-ticket.svg" alt="" width={92} height={98} />
+          <p className="text-body font-bold">{folder ? "아직 담은 곳이 없어요" : "가고 싶은 곳을 모아 보세요"}</p>
+        </div>
+      )}
+      {shown.length > 0 && (
+        <ul aria-label="담은 곳" className="flex flex-col gap-[11px] lg:gap-3">
+          {shown.map((place) => (
+            <PlaceCard
+              key={place.id}
+              place={place}
+              tag={tags.find(({ id }) => id === place.tagId)}
+              days={daysText(planItems, place.id)}
+              menu={
+                // 한계: 폴더 옮기기, 지도에서 보기, 고치기, 지우기는 그 이슈에서 이 메뉴에 넣는다.
+                editable && (
+                  <MenuButton
+                    label={`${place.name} 메뉴`}
+                    side="right"
+                    below={60}
+                    items={[{ label: "날짜에 담기", icon: "calendar-navy", onPick: () => setPlanning(place.id) }]}
+                    className="-my-3 -mr-[9px] -ml-2 w-9"
+                  />
+                )
+              }
+            />
+          ))}
+        </ul>
+      )}
+
+      {planned && (
+        <AddToPlanDialog
+          roomId={roomId}
+          place={planned}
+          dates={dates}
+          items={planItems}
+          onClose={() => setPlanning(undefined)}
+          onAdded={(day) => {
+            setPlanning(undefined);
+            onToast({ text: `${planned.name} · ${dayName(day)}에 담았어요` });
+          }}
+          onChanged={onChanged}
+        />
+      )}
+      {dialog && (
+        <FolderDialog
+          roomId={roomId}
+          folder={dialog.folder}
+          onClose={() => setDialog(undefined)}
+          onSaved={(id) => {
+            setDialog(undefined);
+            setPicked(id);
+            onChanged();
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+const chip = (chosen: boolean) =>
+  `flex h-10 max-w-full min-w-0 cursor-pointer items-center gap-[5px] rounded-full px-[15px] text-label font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy lg:h-8 lg:px-3 lg:text-caption ${chosen ? "bg-navy text-white" : "bg-tile text-ink-soft hover:brightness-95"}`;

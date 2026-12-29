@@ -1,4 +1,20 @@
+export {
+  countDays,
+  dayText,
+  firstDay,
+  isoDate,
+  monthDays,
+  periodText,
+  spokenDate,
+  stayText,
+  today,
+  tripDates,
+  tripText,
+  type Period,
+} from "./dates";
+export { dayColor } from "./day-colors";
 export { explainFailure, type Failure } from "./explain-failure";
-export { entryPath, isEntry, safeReturnTo } from "./return-to";
+export { prefersCalm } from "./prefers-calm";
+export { entryPath, isOpenToAll, safeReturnTo } from "./return-to";
 export { textLength } from "./text-length";
 export { useForm, type Errors } from "./use-form";
