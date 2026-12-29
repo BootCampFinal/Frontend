@@ -1,4 +1,5 @@
 import Image from "next/image";
+import type { ReactNode } from "react";
 import type { Tag } from "@/entities/place";
 import { tagIcon } from "@/entities/place";
 import { dayName, type PlanFilter } from "@/entities/plan-item";
@@ -11,10 +12,12 @@ type Props = {
   tags: Tag[];
   filter: PlanFilter;
   onFilter: (filter: PlanFilter) => void;
+  /** 핀을 찍는 동안 태그 줄 대신 보이는 안내. 좁은 화면에서는 날짜 줄도 가린다. */
+  guide?: ReactNode;
 };
 
 /** 지도 위의 날짜 줄과 태그 줄. 태그는 한 번 더 누르면 풀린다. */
-export function MapFilters({ dayCount, tags, filter, onFilter }: Props) {
+export function MapFilters({ dayCount, tags, filter, onFilter, guide }: Props) {
   const days: { day: PlanFilter["day"]; name: string; color?: string }[] = [
     { day: "all", name: "전체" },
     ...Array.from({ length: dayCount }, (_, index) => ({ day: index + 1, name: dayName(index + 1), color: dayColor(index + 1) })),
@@ -24,7 +27,7 @@ export function MapFilters({ dayCount, tags, filter, onFilter }: Props) {
   return (
     <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex flex-col items-start">
       {dayCount > 0 && (
-        <div role="group" aria-label="날짜로 골라 보기" className={`${row} pt-3.5 lg:pt-[18px]`}>
+        <div role="group" aria-label="날짜로 골라 보기" className={`${row} pt-3.5 lg:pt-[18px] ${guide ? "max-lg:hidden" : ""}`}>
           {days.map(({ day, name, color }) => (
             <button
               key={name}
@@ -39,7 +42,8 @@ export function MapFilters({ dayCount, tags, filter, onFilter }: Props) {
           ))}
         </div>
       )}
-      {tags.length > 0 && (
+      {guide}
+      {!guide && tags.length > 0 && (
         <div role="group" aria-label="태그로 골라 보기" className={`${row} ${dayCount > 0 ? "pt-2 lg:pt-3.5" : "pt-3.5 lg:pt-[18px]"}`}>
           {tags.map((tag) => {
             const chosen = tag.id === filter.tagId;

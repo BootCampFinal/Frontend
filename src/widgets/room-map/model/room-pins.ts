@@ -7,6 +7,9 @@ export const NO_DAY_COLOR = "var(--color-undecided)";
 const TAG_CODES = ["SIGHT", "FOOD", "CAFE", "SHOP", "ETC", "CUSTOM"] as const;
 export type TagCode = (typeof TAG_CODES)[number];
 
+/** 태그가 없거나 모르는 코드면 기타로 본다. */
+export const tagCodeOf = (tag?: { code: string }): TagCode => TAG_CODES.find((code) => code === tag?.code) ?? "ETC";
+
 /** API-11에서 핀을 그리는 데 쓰는 칸만 골랐다. dayNumber가 null이면 날짜 미정 칸이다. */
 export type PinSource = {
   tags: Pick<Schemas["TagView"], "id" | "name" | "code">[];
@@ -47,7 +50,7 @@ export function toRoomPins({ tags, places, planItems }: PinSource, onlyDay?: num
       placeId: place.id,
       latitude: place.latitude,
       longitude: place.longitude,
-      tagCode: TAG_CODES.find((code) => code === tag?.code) ?? "ETC",
+      tagCode: tagCodeOf(tag),
       color: seen.length ? dayColor(seen[0].day) : NO_DAY_COLOR,
       text: pinText(seen, dayCount),
       stops,

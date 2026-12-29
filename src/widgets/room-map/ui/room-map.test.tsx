@@ -1,8 +1,9 @@
-import { act, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState, type ComponentProps } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { SHOW_ALL, type PlanFilter } from "@/entities/plan-item";
+import { accept, calls, refuse, sentBody, server } from "@/shared/lib/fake-server";
 import { loadKakaoMaps, type KakaoMaps } from "../api/load-kakao-maps";
 import { JEJU, type Point } from "../model/map-focus";
 import { RoomMap } from "./room-map";
@@ -14,14 +15,17 @@ const shown: Point[][] = [];
 let level = 9;
 let width = 676;
 let resized = () => {};
-const listeners = new Set<{ type: string; listener: () => void }>();
-const fire = (type: string) => listeners.forEach((each) => each.type === type && each.listener());
+type Listener = (event?: { latLng: { getLat: () => number; getLng: () => number } }) => void;
+const listeners = new Set<{ type: string; listener: Listener }>();
+const fire = (type: string, event?: Parameters<Listener>[0]) => listeners.forEach((each) => each.type === type && each.listener(event));
 const panBy = vi.fn();
 
 function fakeMaps() {
   listeners.clear();
   class LatLng {
     constructor(readonly latitude: number, readonly longitude: number) {}
+    getLat = () => this.latitude;
+    getLng = () => this.longitude;
   }
   class LatLngBounds {
     points: Point[] = [];
@@ -38,7 +42,10 @@ function fakeMaps() {
       fire("zoom_changed");
     };
     panBy = panBy;
-    getProjection = () => ({ containerPointFromCoords: () => ({ x: 300, y: 400 }) });
+    getProjection = () => ({
+      containerPointFromCoords: () => ({ x: 300, y: 400 }),
+      coordsFromContainerPoint: ({ x, y }: { x: number; y: number }) => new LatLng(y, x),
+    });
     setBounds = ({ points }: LatLngBounds) => shown.push(points);
   }
   class CustomOverlay {
@@ -50,14 +57,19 @@ function fakeMaps() {
     };
   }
   const event = {
-    addListener: (_: Map, type: string, listener: () => void) => listeners.add({ type, listener }),
-    removeListener: (_: Map, type: string, listener: () => void) =>
+    addListener: (_: Map, type: string, listener: Listener) => listeners.add({ type, listener }),
+    removeListener: (_: Map, type: string, listener: Listener) =>
       listeners.forEach((each) => each.type === type && each.listener === listener && listeners.delete(each)),
   };
-  return { LatLng, LatLngBounds, Map, CustomOverlay, event } as unknown as KakaoMaps;
+  class Spot {
+    constructor(readonly x: number, readonly y: number) {}
+  }
+  return { LatLng, LatLngBounds, Point: Spot, Map, CustomOverlay, event } as unknown as KakaoMaps;
 }
 
 beforeEach(() => {
+  server.mockReset();
+  vi.stubGlobal("fetch", server);
   shown.length = 0;
   panBy.mockReset();
   level = 9;
@@ -94,7 +106,7 @@ const result = (id: number) => ({ publicPlaceId: id + 100, name: `장소${id}`, 
 
 type Props = ComponentProps<typeof RoomMap>;
 const base: Props = { tags, places: [place(1), place(2), place(3)], planItems: [item(1, 1), item(2, 2)], day: 1, found: [], roomId: 7, editable: true,
-  dates: ["2027-01-22", "2027-01-23"], filter: SHOW_ALL, onFilter: vi.fn(), onChoose: vi.fn(), onShowInList: vi.fn(), onToast: vi.fn(), onChanged: vi.fn() };
+  dates: ["2027-01-22", "2027-01-23"], filter: SHOW_ALL, onFilter: vi.fn(), onChoose: vi.fn(), onShowInList: vi.fn(), pinning: false, onPinned: vi.fn(), onStopPin: vi.fn(), onToast: vi.fn(), onChanged: vi.fn() };
 
 async function open(changed: Partial<Props> = {}) {
   const view = render(<RoomMap {...base} {...changed} />);
@@ -273,4 +285,154 @@ test("누른 곳이 지워지면 카드도 닫힌다", async () => {
   expect(card("장소2")).toBeInTheDocument();
   change({ places: [place(1), place(3)] });
   expect(card("장소2")).not.toBeInTheDocument();
+});
+
+const tap = (latitude: number, longitude: number) =>
+  act(async () => fire("click", { latLng: { getLat: () => latitude, getLng: () => longitude } }));
+const placed = () => screen.queryByRole("img", { name: "찍은 핀" });
+const nameField = () => screen.getByRole("textbox", { name: "장소 이름" });
+
+/** 찍은 핀을 잡아 끈다. 가짜 지도에서 핀은 늘 (300, 400)에 있고, 자리 (x, y)의 좌표는 위도 y, 경도 x다. */
+function grab() {
+  const pin = placed()!.parentElement!;
+  pin.setPointerCapture = vi.fn();
+  const point = (type: string, clientX = 0, clientY = 0) => fireEvent(pin, new MouseEvent(type, { bubbles: true, clientX, clientY }));
+  point("pointerdown", 10, 10);
+  return point;
+}
+
+test("핀 찍기를 시작해야 지도를 눌러 찍을 수 있고, 그만두면 찍던 핀이 사라진다", async () => {
+  const onStopPin = vi.fn();
+  const { change } = await open({ onStopPin });
+  await tap(33.1, 126.1);
+  expect(placed()).not.toBeInTheDocument();
+
+  const before = shown.length;
+  change({ pinning: true });
+  expect(screen.getByRole("status")).toHaveTextContent("지도를 눌러 핀을 찍고");
+  expect(screen.queryByRole("group", { name: "태그로 골라 보기" })).not.toBeInTheDocument();
+  await tap(33.1, 126.1);
+  expect(placed()).toBeInTheDocument();
+  await press("그만두기");
+  expect(onStopPin).toHaveBeenCalledOnce();
+  change({ pinning: false });
+  expect(placed()).not.toBeInTheDocument();
+  expect(shown).toHaveLength(before); // 보던 자리에 그대로 둔다
+});
+
+test("찍는 동안에는 다른 핀을 눌러도 카드가 뜨지 않는다", async () => {
+  const onChoose = vi.fn();
+  await open({ pinning: true, onChoose });
+  await press(/^장소1,/);
+  expect(onChoose).not.toHaveBeenCalled();
+});
+
+test("t30 이름이 없으면 보내지 않고 알리고, 적으면 찍은 자리로 담는다", async () => {
+  const onPinned = vi.fn();
+  const onChanged = vi.fn();
+  await open({ pinning: true, onPinned, onChanged });
+  await tap(33.1, 126.1);
+  expect(nameField()).toHaveFocus();
+  await userEvent.type(nameField(), "  ");
+  await press("후보지에 넣기");
+  expect(screen.getByText("장소 이름을 적어 주세요.")).toBeInTheDocument();
+  expect(nameField()).toHaveFocus();
+  expect(server).not.toHaveBeenCalled();
+
+  await userEvent.type(nameField(), "숙소 앞 빵집 ");
+  await tap(33.2, 126.2); // 다시 누르면 옮겨지고, 적은 것은 남는다
+  accept({ id: 31, version: 2 });
+  await press("후보지에 넣기");
+  expect(calls()).toEqual(["POST /api/rooms/7/places"]);
+  expect(sentBody()).toEqual({ type: "PIN", name: "숙소 앞 빵집", latitude: 33.2, longitude: 126.2, description: null });
+  expect(onPinned).toHaveBeenCalledExactlyOnceWith("숙소 앞 빵집");
+  expect(onChanged).toHaveBeenCalledOnce();
+});
+
+test("담지 못하면 적은 내용과 자리가 남고, 다시 누르면 그대로 보낸다", async () => {
+  const onPinned = vi.fn();
+  await open({ pinning: true, onPinned });
+  await tap(33.1, 126.1);
+  await userEvent.type(nameField(), "빵집");
+  await userEvent.type(screen.getByRole("textbox", { name: "설명" }), "일찍 열어요");
+  await press("음식점");
+  await press("카페");
+  refuse(500, "INTERNAL_ERROR");
+  await press("후보지에 넣기");
+  expect(screen.getByRole("alert")).toHaveTextContent("후보지에 넣지 못했어요");
+  expect(onPinned).not.toHaveBeenCalled();
+  accept({ id: 31, version: 2 });
+  await press("후보지에 넣기");
+  expect(sentBody()).toEqual({ type: "PIN", name: "빵집", latitude: 33.1, longitude: 126.1, description: "일찍 열어요", tagId: 3 });
+  expect(onPinned).toHaveBeenCalledOnce();
+});
+
+test("보내는 중에는 두 번 눌러도 한 번만 보내고, 그사이 그만두면 담았다고 알리지 않는다", async () => {
+  const onPinned = vi.fn();
+  const { change } = await open({ pinning: true, onPinned });
+  await tap(33.1, 126.1);
+  const { promise, resolve } = Promise.withResolvers<Response>();
+  server.mockReturnValueOnce(promise);
+  await userEvent.type(nameField(), "빵집{Enter}{Enter}");
+  expect(calls()).toHaveLength(1);
+  change({ pinning: false });
+  await act(async () => resolve(Response.json({ success: true, data: { id: 31, version: 2 }, error: null })));
+  expect(onPinned).not.toHaveBeenCalled();
+});
+
+test("고른 태그를 다시 누르면 풀리고, 다른 사람이 지운 태그는 보내지 않는다", async () => {
+  const { change } = await open({ pinning: true });
+  await tap(33.1, 126.1);
+  await press("카페");
+  expect(screen.getByRole("button", { name: "카페", pressed: true })).toBeInTheDocument();
+  await press("카페");
+  expect(screen.getByRole("button", { name: "카페", pressed: false })).toBeInTheDocument();
+  await press("카페");
+  change({ tags: tags.slice(0, 2) });
+  await userEvent.type(nameField(), "빵집");
+  accept({ id: 31, version: 2 });
+  await press("후보지에 넣기");
+  expect(sentBody()).not.toHaveProperty("tagId");
+});
+
+test("핀을 끌면 놓은 자리로 옮기고, 지도 밖으로는 나가지 않는다", async () => {
+  vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(800);
+  await open({ pinning: true });
+  await tap(33.1, 126.1);
+  await userEvent.type(nameField(), "빵집");
+  const point = grab();
+  point("pointermove", 40, 60);
+  expect(screen.getAllByRole("img", { name: "찍은 핀", hidden: true })).toHaveLength(2); // 원래 자리에 흐린 핀
+  point("pointermove", 5000, 60);
+  point("pointerup");
+  expect(screen.getAllByRole("img", { name: "찍은 핀", hidden: true })).toHaveLength(1);
+  accept({ id: 31, version: 2 });
+  await press("후보지에 넣기");
+  expect(sentBody()).toMatchObject({ latitude: 450, longitude: 676 });
+});
+
+test("끌다가 끊기면 원래 자리에 둔다", async () => {
+  await open({ pinning: true });
+  await tap(33.1, 126.1);
+  await userEvent.type(nameField(), "빵집");
+  const point = grab();
+  point("pointermove", 40, 60);
+  point("pointercancel");
+  accept({ id: 31, version: 2 });
+  await press("후보지에 넣기");
+  expect(sentBody()).toMatchObject({ latitude: 33.1, longitude: 126.1 });
+});
+
+test("좁은 화면에서 알림이 붙어 창이 커지면 지도를 올려 핀이 가리지 않게 한다", async () => {
+  let height = 300;
+  vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(676);
+  vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(() => height);
+  vi.spyOn(HTMLElement.prototype, "offsetTop", "get").mockImplementation(() => 740 - height);
+  await open({ pinning: true });
+  await tap(33.1, 126.1);
+  resized();
+  expect(panBy).not.toHaveBeenCalled();
+  height = 380;
+  resized();
+  expect(panBy).toHaveBeenCalledExactlyOnceWith(0, 60);
 });

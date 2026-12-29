@@ -10,7 +10,10 @@ export type KakaoMap = {
   setBounds(bounds: LatLngBounds, top?: number, right?: number, bottom?: number, left?: number): void;
   relayout(): void;
   panBy(dx: number, dy: number): void;
-  getProjection(): { containerPointFromCoords(point: LatLng): { x: number; y: number } };
+  getProjection(): {
+    containerPointFromCoords(point: LatLng): { x: number; y: number };
+    coordsFromContainerPoint(point: { x: number; y: number }): LatLng;
+  };
 };
 
 export type Overlay = {
@@ -20,12 +23,15 @@ export type Overlay = {
 };
 
 type MapEvent = "zoom_changed" | "bounds_changed" | "idle" | "click";
+/** `click`에만 넘어온다. */
+type MapClick = { latLng: LatLng };
 
 export type KakaoMaps = {
   load(ready: () => void): void;
   Map: new (box: HTMLElement, options: { center: LatLng; level: number }) => KakaoMap;
   LatLng: new (latitude: number, longitude: number) => LatLng;
   LatLngBounds: new () => LatLngBounds;
+  Point: new (x: number, y: number) => { x: number; y: number };
   CustomOverlay: new (options: {
     position: LatLng;
     content: HTMLElement;
@@ -34,8 +40,8 @@ export type KakaoMaps = {
     clickable: boolean;
   }) => Overlay;
   event: {
-    addListener(target: KakaoMap, type: MapEvent, listener: () => void): void;
-    removeListener(target: KakaoMap, type: MapEvent, listener: () => void): void;
+    addListener(target: KakaoMap, type: MapEvent, listener: (event: MapClick) => void): void;
+    removeListener(target: KakaoMap, type: MapEvent, listener: (event: MapClick) => void): void;
   };
 };
 

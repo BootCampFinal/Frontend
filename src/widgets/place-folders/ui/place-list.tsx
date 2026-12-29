@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type Ref } from "react";
 import { PlaceCard, type Folder, type Place, type Tag } from "@/entities/place";
 import { dayName, daysText, type PlanItem } from "@/entities/plan-item";
 import { AddToPlanDialog } from "@/features/add-to-plan";
@@ -26,6 +26,11 @@ type Props = {
   /** 장소 찾기에서 돌아왔으면 그 버튼에 초점을 돌려준다. */
   backFromSearch: boolean;
   onSearch: () => void;
+  /** 직접 핀을 찍는 중이다. */
+  pinning: boolean;
+  /** 지도에 직접 핀을 찍으러 간다. */
+  onPin: () => void;
+  pinButton: Ref<HTMLButtonElement>;
   onToast: (toast?: ToastContent) => void;
   /** 폴더를 바꾸거나 날짜에 담았다. 회의실 상태를 다시 받아야 한다. */
   onChanged: () => void;
@@ -34,7 +39,7 @@ type Props = {
 /** 후보지 칸. 폴더를 고르면 그 폴더에 담은 곳만 보인다. */
 export function PlaceList(props: Props) {
   const { roomId, folders, tags, places, filtered, note, aim, dates, planItems, editable, backFromSearch } = props;
-  const { onSearch, onToast, onChanged } = props;
+  const { onSearch, pinning, onPin, pinButton, onToast, onChanged } = props;
   const list = useRef<HTMLDivElement>(null);
   const [picked, setPicked] = useState<number>();
   const [dialog, setDialog] = useState<{ folder?: Folder }>(); // folder가 있으면 이름 바꾸기, 없으면 새 폴더
@@ -65,17 +70,29 @@ export function PlaceList(props: Props) {
         <span className="rounded-md bg-navy-soft px-[7px] py-[2.3px] text-tag font-bold text-navy">{places.length}</span>
       </div>
 
-      {/* 한계: 「직접」 버튼은 28번 이슈에서 이 버튼 옆에 넣는다. */}
       {editable && (
-        <button
-          type="button"
-          autoFocus={backFromSearch}
-          onClick={onSearch}
-          className="flex h-12 shrink-0 cursor-pointer items-center justify-center gap-[7px] rounded-xl bg-navy-soft text-body font-bold text-navy hover:brightness-95 focus-visible:outline-2 focus-visible:outline-navy lg:h-[42px] lg:gap-1.5 lg:rounded-[11px] lg:text-label"
-        >
-          <Image src="/images/icons/search-navy.svg" alt="" width={18} height={18} />
-          장소 검색
-        </button>
+        <div className="flex shrink-0 gap-[9px] lg:gap-2">
+          <button
+            type="button"
+            autoFocus={backFromSearch}
+            onClick={onSearch}
+            className="flex h-12 flex-1 cursor-pointer items-center justify-center gap-[7px] rounded-xl bg-navy-soft text-body font-bold text-navy hover:brightness-95 focus-visible:outline-2 focus-visible:outline-navy lg:h-[42px] lg:gap-1.5 lg:rounded-[11px] lg:text-label"
+          >
+            <Image src="/images/icons/search-navy.svg" alt="" width={18} height={18} />
+            장소 검색
+          </button>
+          <button
+            ref={pinButton}
+            type="button"
+            aria-label="직접 핀 찍기"
+            aria-pressed={pinning}
+            onClick={onPin}
+            className="flex h-12 w-[82px] cursor-pointer items-center justify-center gap-[5px] rounded-xl border border-line text-label font-bold hover:bg-tile focus-visible:outline-2 focus-visible:outline-navy lg:h-[42px] lg:w-[75px] lg:rounded-[11px]"
+          >
+            <Image src="/images/icons/plus-ink.svg" alt="" width={16} height={16} />
+            직접
+          </button>
+        </div>
       )}
 
       {(editable || made.length > 0) && (
