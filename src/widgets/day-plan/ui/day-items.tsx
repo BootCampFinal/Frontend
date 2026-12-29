@@ -9,6 +9,10 @@ type Props = {
   items: PlanItem[];
   places: Place[];
   tags: Tag[];
+  /** 지도에서 핀을 누른 항목 */
+  chosenItem?: number;
+  /** 이 태그만 보인다. 번호는 그날의 순서 그대로다. */
+  tagId?: number;
   editable: boolean;
   /** 같은 날의 `beforeItemId` 앞으로 옮긴다. null이면 맨 끝이다. */
   onMove: (itemId: number, beforeItemId: number | null) => void;
@@ -19,7 +23,7 @@ type Props = {
 };
 
 /** 하루의 일정 카드들. */
-export function DayItems({ day, items, places, tags, editable, onMove, onLeave, onEdit, onRemove }: Props) {
+export function DayItems({ day, items, places, tags, chosenItem, tagId, editable, onMove, onLeave, onEdit, onRemove }: Props) {
   /** 누를 수 없는 것은 메뉴에 넣지 않는다. */
   function menuOf(item: PlanItem, index: number) {
     const { id } = item;
@@ -38,6 +42,7 @@ export function DayItems({ day, items, places, tags, editable, onMove, onLeave, 
       {items.map((item, index) => {
         const { id, placeId, startTime, memo } = item;
         const place = places.find((each) => each.id === placeId);
+        if (tagId !== undefined && place?.tagId !== tagId) return null;
         const tag = tags.find((each) => each.id === place?.tagId);
         return (
           <li key={id} data-item={id}>
@@ -47,6 +52,7 @@ export function DayItems({ day, items, places, tags, editable, onMove, onLeave, 
               name={place?.name ?? ""}
               time={startTime}
               memo={memo}
+              chosen={id === chosenItem}
               menu={
                 editable && (
                   <MenuButton

@@ -12,12 +12,16 @@ type MapPinProps = {
   index?: number;
   /** 방금 담은 곳이면 위에서 떨어져 꽂힌다. */
   isNew?: boolean;
+  /** 누른 핀. 커지고 위에 이 이름표가 붙는다. */
+  title?: string;
+  /** 없으면 누를 수 없는 그림이다. */
+  onPick?: () => void;
 };
 
 /** 피그마의 「지도 핀」 기본 상태. 36×50이고 뾰족한 끝이 (18, 48)이다. */
-export function MapPin({ pin, index = 0, isNew = false }: MapPinProps) {
-  const floatRef = useRef<HTMLDivElement>(null);
-  const dropRef = useRef<HTMLDivElement>(null);
+export function MapPin({ pin, index = 0, isNew = false, title, onPick }: MapPinProps) {
+  const floatRef = useRef<HTMLSpanElement>(null);
+  const dropRef = useRef<HTMLSpanElement>(null);
 
   useEffect(() => {
     const animation = floatRef.current ? float(floatRef.current, index) : undefined;
@@ -30,15 +34,43 @@ export function MapPin({ pin, index = 0, isNew = false }: MapPinProps) {
     return () => animation?.cancel();
   }, [isNew]);
 
-  return (
-    <div role="img" aria-label={pin.label} className="relative h-12.5 w-9">
+  const drawing = (
+    <>
+      {title && (
+        <span className="absolute bottom-[75px] left-1/2 flex h-[34px] max-w-60 -translate-x-1/2 items-center rounded-full bg-white px-[13px] text-[15.5px] font-black text-ink-strong shadow-[0_2px_4px_#1b1e2a1f,0_8px_18px_#1b1e2a29]">
+          <span className="truncate">{title}</span>
+        </span>
+      )}
       {isNew && <Sparkles />}
-      <div ref={floatRef}>
-        <div ref={dropRef} className="origin-[50%_96%]">
-          <PinShape {...pin} />
-        </div>
+      <span
+        className={`block origin-[50%_96%] transition-transform motion-reduce:transition-none ${title ? "scale-140 drop-shadow-[0_6px_8px_#1b1e2a33]" : ""}`}
+      >
+        <span ref={floatRef} className="block">
+          <span ref={dropRef} className="block origin-[50%_96%]">
+            <PinShape {...pin} />
+          </span>
+        </span>
+      </span>
+    </>
+  );
+
+  if (!onPick) {
+    return (
+      <div role="img" aria-label={pin.label} className="relative h-12.5 w-9">
+        {drawing}
       </div>
-    </div>
+    );
+  }
+  return (
+    <button
+      type="button"
+      aria-label={pin.label}
+      aria-expanded={title !== undefined}
+      onClick={onPick}
+      className="relative block h-12.5 w-9 cursor-pointer rounded-xl focus-visible:outline-2 focus-visible:outline-navy"
+    >
+      {drawing}
+    </button>
   );
 }
 

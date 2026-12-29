@@ -11,15 +11,19 @@ type Props = {
   memo: string | null;
   /** 태그 자리 */
   children?: ReactNode;
+  /** 지도에서 이곳의 핀을 눌렀다. */
+  chosen?: boolean;
   /** 메뉴 버튼 자리 */
   menu?: ReactNode;
 };
 
 /** 일정 카드. */
-export function PlanItemCard({ order, color, name, time, memo, children, menu }: Props) {
+export function PlanItemCard({ order, color, name, time, memo, children, chosen = false, menu }: Props) {
   // 한계: 잡는 손잡이는 15번 이슈에서 넣는다.
   return (
-    <div className="flex items-center gap-2.5 rounded-xl border border-line bg-white py-3 pr-2.5 pl-2">
+    <div
+      className={`flex items-center gap-2.5 rounded-xl border bg-white py-3 pr-2.5 pl-2 ${chosen ? "border-navy" : "border-line"}`}
+    >
       <span
         className="flex h-7 min-w-7 shrink-0 items-center justify-center rounded-[14px] border-[3.5px] bg-white text-[13px] font-bold text-navy"
         style={{ borderColor: color }}

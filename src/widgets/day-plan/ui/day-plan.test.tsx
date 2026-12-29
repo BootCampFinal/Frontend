@@ -331,3 +331,42 @@ test("고치는 사이 보기만 할 수 있게 바뀌면 창이 닫힌다", asy
   rerender(<Screen editable={false} />);
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 });
+
+/** 1일차의 부산역과 흰여울, 2일차의 전포만 명소다. 1일차의 감천은 음식점이다. */
+const sights: Changed = {
+  tags: [{ id: 21, name: "명소", code: "SIGHT" }, { id: 22, name: "음식점", code: "FOOD" }],
+  places: places.map((place) => (place.id === 2 ? { ...place, tagId: 22 } : place)),
+};
+const onlySights = { day: "all", tagId: 21 } as const;
+
+test("태그로 골라 본 채 빼면 숨은 카드를 건너뛰고 보이는 옆 카드로 초점이 간다", async () => {
+  render(<Screen {...sights} filter={onlySights} />);
+  accept({ undoId: 303, version: 2 });
+  await openMenu("부산역");
+  await press("일정에서 빼기");
+  expect(names("1일차")).toEqual(["2흰여울문화마을명소"]);
+  expect(screen.getByRole("button", { name: "흰여울문화마을 메뉴" })).toHaveFocus();
+});
+
+test("태그로 골라 본 채 그날의 마지막을 빼면 날이 숨고, 초점은 남은 첫 날로 간다", async () => {
+  render(<Screen {...sights} filter={onlySights} />);
+  accept({ undoId: 303, version: 2 });
+  await openMenu("전포카페거리");
+  await press("일정에서 빼기");
+  expect(screen.queryByRole("region", { name: "2일차" })).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: /^1일차/ })).toHaveFocus();
+});
+
+test("시각과 메모를 적는 사이 태그나 날짜를 바꿔도 적던 글이 그대로다", async () => {
+  const { rerender } = render(<Screen {...sights} filter={onlySights} />);
+  await openMenu("부산역");
+  await press("시각과 메모 적기");
+  accept({ id: 1, version: 2, skippedFields: [] });
+  await userEvent.type(screen.getByRole("textbox", { name: "메모" }), "편한 신발");
+  rerender(<Screen {...sights} filter={{ day: 2, tagId: 22 }} />);
+  expect(screen.queryByRole("region", { name: "1일차" })).not.toBeInTheDocument();
+  expect(screen.getByRole("textbox", { name: "메모" })).toHaveValue("편한 신발");
+  await press("다 했어요");
+  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  expect(sentBody()).toEqual({ memo: "편한 신발" });
+});

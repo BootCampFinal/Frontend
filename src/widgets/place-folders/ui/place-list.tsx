@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { PlaceCard, type Folder, type Place, type Tag } from "@/entities/place";
 import { dayName, daysText, type PlanItem } from "@/entities/plan-item";
 import { AddToPlanDialog } from "@/features/add-to-plan";
@@ -13,6 +13,12 @@ type Props = {
   folders: Folder[];
   tags: Tag[];
   places: Place[];
+  /** 지도에서 날짜나 태그를 골라 일부만 넘겨받았다. */
+  filtered?: boolean;
+  /** 골라 보는 중이라고 알리는 글 */
+  note?: string;
+  /** 지도에서 누른 곳. 값이 바뀔 때마다 그 카드가 보이게 옮긴다. */
+  aim?: { placeId: number };
   /** 여행하는 날들. 정하지 않았으면 비어 있다. */
   dates: string[];
   planItems: PlanItem[];
@@ -26,7 +32,10 @@ type Props = {
 };
 
 /** 후보지 칸. 폴더를 고르면 그 폴더에 담은 곳만 보인다. */
-export function PlaceList({ roomId, folders, tags, places, dates, planItems, editable, backFromSearch, onSearch, onToast, onChanged }: Props) {
+export function PlaceList(props: Props) {
+  const { roomId, folders, tags, places, filtered, note, aim, dates, planItems, editable, backFromSearch } = props;
+  const { onSearch, onToast, onChanged } = props;
+  const list = useRef<HTMLDivElement>(null);
   const [picked, setPicked] = useState<number>();
   const [dialog, setDialog] = useState<{ folder?: Folder }>(); // folder가 있으면 이름 바꾸기, 없으면 새 폴더
   const [planning, setPlanning] = useState<number>(); // 날짜에 담으려고 고른 후보지
@@ -35,10 +44,20 @@ export function PlaceList({ roomId, folders, tags, places, dates, planItems, edi
   const folder = made.find(({ id }) => id === picked); // 폴더가 지워지면 전체로 돌아간다
   const shown = folder ? places.filter(({ folderId }) => folderId === folder.id) : places;
 
+  // 다른 폴더를 보고 있어도 누른 곳이 보이게 전체로 바꾼다
+  const [lastAim, setLastAim] = useState<typeof aim>();
+  if (aim !== lastAim) {
+    setLastAim(aim);
+    if (aim && !shown.some(({ id }) => id === aim.placeId)) setPicked(undefined);
+  }
+  useEffect(() => {
+    if (aim) list.current?.querySelector(`[data-place="${aim.placeId}"]`)?.scrollIntoView({ block: "nearest" });
+  }, [aim]);
+
   const planned = editable && places.find(({ id }) => id === planning); // 그사이 지워지면 창도 닫힌다
 
   return (
-    <div className="flex h-full flex-col gap-[11px] overflow-y-auto px-4 pt-3.5 pb-10 lg:gap-3 lg:px-3 lg:pt-[18px] lg:pb-6">
+    <div ref={list} className="flex h-full flex-col gap-[11px] overflow-y-auto px-4 pt-3.5 pb-10 lg:gap-3 lg:px-3 lg:pt-[18px] lg:pb-6">
       <div className="flex min-h-[34px] shrink-0 items-center gap-[7px] max-lg:sr-only">
         <h2 id="places-title" className="text-panel font-bold">
           후보지
@@ -99,7 +118,7 @@ export function PlaceList({ roomId, folders, tags, places, dates, planItems, edi
       {shown.length === 0 && (
         <div className="flex flex-col items-center gap-2.5 rounded-[14px] border border-dashed border-ink-faint/50 px-3.5 py-[26px] text-center">
           <Image src="/images/yellow-ticket.svg" alt="" width={92} height={98} />
-          <p className="text-body font-bold">{folder ? "아직 담은 곳이 없어요" : "가고 싶은 곳을 모아 보세요"}</p>
+          <p className="text-body font-bold">{filtered ? "고른 조건에 맞는 곳이 없어요" : folder ? "아직 담은 곳이 없어요" : "가고 싶은 곳을 모아 보세요"}</p>
         </div>
       )}
       {shown.length > 0 && (
@@ -109,6 +128,7 @@ export function PlaceList({ roomId, folders, tags, places, dates, planItems, edi
               key={place.id}
               place={place}
               tag={tags.find(({ id }) => id === place.tagId)}
+              chosen={place.id === aim?.placeId}
               days={daysText(planItems, place.id)}
               menu={
                 // 한계: 폴더 옮기기, 지도에서 보기, 고치기, 지우기는 그 이슈에서 이 메뉴에 넣는다.
@@ -126,6 +146,7 @@ export function PlaceList({ roomId, folders, tags, places, dates, planItems, edi
           ))}
         </ul>
       )}
+      {note && <p className="text-caption text-ink-soft">{note}</p>}
 
       {planned && (
         <AddToPlanDialog

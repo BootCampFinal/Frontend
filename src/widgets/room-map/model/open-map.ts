@@ -21,7 +21,7 @@ export function openMap(maps: KakaoMaps, box: HTMLElement) {
     const bounds = new maps.LatLngBounds();
     waiting.forEach(({ latitude, longitude }) => bounds.extend(new maps.LatLng(latitude, longitude)));
     waiting = undefined;
-    map.setBounds(bounds, 90, 60, 60, 60); // 핀은 좌표에서 위로 솟아 있다
+    map.setBounds(bounds, 150, 60, 60, 60); // 위에는 골라 보기 줄이 있고, 핀은 좌표에서 위로 솟아 있다
     if (map.getLevel() < CLOSEST) map.setLevel(CLOSEST);
   }
 
@@ -35,6 +35,16 @@ export function openMap(maps: KakaoMaps, box: HTMLElement) {
     show(points: Point[]) {
       waiting = points;
       settle();
+    },
+    size: () => ({ width: box.clientWidth, height: box.clientHeight }),
+    /** 지도 칸의 왼쪽 위에서 잰 자리 */
+    pointOf: ({ latitude, longitude }: Point) =>
+      map.getProjection().containerPointFromCoords(new maps.LatLng(latitude, longitude)),
+    /** 지도가 움직일 때마다 부른다. 돌려준 함수를 부르면 그만둔다. */
+    onMove(listener: () => void) {
+      const types = ["bounds_changed", "idle"] as const;
+      types.forEach((type) => maps.event.addListener(map, type, listener));
+      return () => types.forEach((type) => maps.event.removeListener(map, type, listener));
     },
     close() {
       watcher.disconnect();

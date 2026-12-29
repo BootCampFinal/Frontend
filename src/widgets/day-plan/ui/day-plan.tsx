@@ -1,15 +1,16 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import type { Place, Tag } from "@/entities/place";
-import { DayDialog, dayName, itemsOn, type Day, type PlanItem, type Spot } from "@/entities/plan-item";
+import { DayDialog, dayName, itemsOn, SHOW_ALL, type Day, type PlanFilter, type PlanItem, type Spot } from "@/entities/plan-item";
 import { EditPlanItemDialog } from "@/features/edit-plan-item";
 import { useMovePlanItem } from "@/features/move-plan-item";
 import { useRemovePlanItem } from "@/features/remove-plan-item";
 import { createQueue, dayColor, dayText, withObject, type SaveStatus } from "@/shared/lib";
 import type { ToastContent } from "@/shared/ui";
 import { DayItems } from "./day-items";
+import { filterNote } from "../model/filter-note";
 
 type Props = {
   roomId: number;
@@ -20,6 +21,10 @@ type Props = {
   places: Place[];
   tags: Tag[];
   day: number;
+  /** 골라 보는 날짜와 태그 */
+  filter?: PlanFilter;
+  /** 지도에서 누른 곳. 값이 바뀔 때마다 그 항목이 보이게 옮긴다. */
+  aim?: { placeId: number };
   editable: boolean;
   onPickDay: (day: number) => void;
   onToast: (toast?: ToastContent) => void;
@@ -31,7 +36,8 @@ type Props = {
 
 /** 날짜 칸과 날짜 미정 칸. 기간을 정한 회의실에서는 날짜 미정 칸이 비어 있으면 숨긴다 (F-PLAN-05). */
 export function DayPlan(props: Props) {
-  const { roomId, version, dates, places, tags, day, editable, onPickDay, onToast, onSaveStatus, onChanged } = props;
+  const { roomId, version, dates, places, tags, day, filter = SHOW_ALL, aim, editable } = props;
+  const { onPickDay, onToast, onSaveStatus, onChanged } = props;
   const list = useRef<HTMLDivElement>(null);
   const firstShown = useRef(day);
   const [leaving, setLeaving] = useState<number>(); // 다른 날로 옮기려고 고른 항목
@@ -49,6 +55,17 @@ export function DayPlan(props: Props) {
   useLayoutEffect(() => {
     if (firstShown.current > 1) list.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: "start" });
   }, []);
+
+  // 여러 날에 담은 곳은 골라 보는 날, 아니면 가장 앞선 날의 항목이다
+  const chosenItem = dates
+    .flatMap((_, index) => itemsOn(items, index + 1))
+    .find(({ placeId, dayNumber }) => placeId === aim?.placeId && (filter.day === "all" || filter.day === dayNumber))?.id;
+  const showChosen = useEffectEvent(() =>
+    list.current?.querySelector(`[data-item="${chosenItem}"]`)?.scrollIntoView({ block: "nearest" }),
+  );
+  useEffect(() => {
+    if (aim) showChosen();
+  }, [aim]);
 
   /** `done`은 저장한 뒤에 띄울 알림이다. */
   async function save(itemId: number, spot: Spot, done?: string) {
@@ -73,7 +90,7 @@ export function DayPlan(props: Props) {
   async function takeOut(item: PlanItem) {
     const { id, dayNumber } = item;
     const name = nameOf(item);
-    const day = itemsOn(items, dayNumber);
+    const day = matching(dayNumber); // 숨은 카드로는 초점을 옮길 수 없다
     const index = day.findIndex((each) => each.id === id);
     const next = day[index + 1] ?? day[index - 1];
     const section = list.current?.querySelector(`[data-item="${id}"]`)?.closest("section");
@@ -85,7 +102,9 @@ export function DayPlan(props: Props) {
       done = remove(id);
     });
     // 누른 버튼이 사라졌으니 옆 카드로, 남은 카드가 없으면 날 이름으로 초점을 옮긴다
-    section?.querySelector<HTMLElement>(next ? `[data-item="${next.id}"] button` : "h3 button")?.focus();
+    const beside = section?.isConnected && section.querySelector<HTMLElement>(next ? `[data-item="${next.id}"] button` : "h3 button");
+    // 태그로 골라 보다가 그날의 마지막을 빼면 날이 통째로 숨는다. 그때는 남은 것 가운데 첫 버튼으로 간다
+    (beside || list.current?.querySelector<HTMLElement>("section button"))?.focus();
 
     // 한계: 「되돌리기」 버튼은 27번 이슈에서 넣는다
     if (await done!) return onToast({ icon: "minus-white", text: `${withObject(name)} ${dayName(dayNumber)}에서 뺐어요. 후보지에는 남아 있어요` });
@@ -94,7 +113,13 @@ export function DayPlan(props: Props) {
   }
 
   const nameOf = (item: PlanItem) => places.find(({ id }) => id === item.placeId)?.name ?? "";
-  const undecided = itemsOn(items, null);
+  const tag = tags.find(({ id }) => id === filter.tagId);
+  const matching = (day: Day) =>
+    itemsOn(items, day).filter(({ placeId }) => !tag || places.some(({ id, tagId }) => id === placeId && tagId === tag.id));
+  const undecided = filter.day === "all" || filter.day === null ? matching(null) : [];
+  const days = dates.map((_, index) => index + 1).filter((day) => filter.day === "all" || filter.day === day);
+  const shownDays = tag ? days.filter((day) => matching(day).length > 0) : days; // 태그로 고르면 빈 날은 숨긴다
+  const note = filterNote({ day: filter.day, tag: tag?.name, dayCount: days.length, shownCount: shownDays.length });
   const edited = editing && items.find(({ id }) => id === editing.item.id);
   const { dayNumber: editedDay } = edited ?? editing?.item ?? { dayNumber: null };
   // 보기만 하게 됐어도 저장하지 못한 글이 있으면 창을 닫지 않는다
@@ -104,6 +129,8 @@ export function DayPlan(props: Props) {
   const shared = {
     places,
     tags,
+    chosenItem,
+    tagId: tag?.id,
     editable,
     onLeave: dates.length > 0 ? setLeaving : undefined,
     onEdit: (item: PlanItem) => setEditing({ item, name: nameOf(item) }),
@@ -117,7 +144,7 @@ export function DayPlan(props: Props) {
           여행 날짜를 정하면 날짜 칸이 생겨요
         </p>
       )}
-      {(dates.length === 0 || undecided.length > 0) && (
+      {((dates.length === 0 && !tag) || undecided.length > 0) && (
         <section aria-label="날짜 미정" className="flex flex-col gap-1.5">
           <h3 className="flex h-[34px] items-center gap-2 text-card font-bold">
             <Dot color="var(--color-undecided)" />
@@ -134,14 +161,13 @@ export function DayPlan(props: Props) {
             <DayItems
               {...shared}
               day={null}
-              items={undecided}
+              items={itemsOn(items, null)}
               onMove={(itemId, beforeItemId) => saveAndFollow(itemId, { dayNumber: null, beforeItemId })}
             />
           )}
         </section>
       )}
-      {dates.map((date, index) => {
-        const number = index + 1;
+      {shownDays.map((number) => {
         const chosen = number === day;
         const here = itemsOn(items, number);
         return (
@@ -158,7 +184,7 @@ export function DayPlan(props: Props) {
                 className="flex h-[34px] w-full cursor-pointer scroll-mt-4 items-center gap-2 rounded-lg text-card font-bold focus-visible:outline-2 focus-visible:outline-navy"
               >
                 <Dot color={dayColor(number)} />
-                {dayName(number)} <span className="text-label font-normal text-ink-soft">{dayText(date)}</span>
+                {dayName(number)} <span className="text-label font-normal text-ink-soft">{dayText(dates[number - 1])}</span>
               </button>
             </h3>
             {here.length === 0 ? (
@@ -174,6 +200,8 @@ export function DayPlan(props: Props) {
           </section>
         );
       })}
+
+      {note && <p className="text-caption text-ink-soft">{note}</p>}
 
       {editing && canStay && (
         <EditPlanItemDialog

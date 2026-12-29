@@ -9,9 +9,17 @@ export type KakaoMap = {
   setLevel(level: number, options?: { animate: boolean }): void;
   setBounds(bounds: LatLngBounds, top?: number, right?: number, bottom?: number, left?: number): void;
   relayout(): void;
+  panBy(dx: number, dy: number): void;
+  getProjection(): { containerPointFromCoords(point: LatLng): { x: number; y: number } };
 };
 
-type Overlay = { setMap(map: KakaoMap | null): void; setVisible(visible: boolean): void };
+export type Overlay = {
+  setMap(map: KakaoMap | null): void;
+  setVisible(visible: boolean): void;
+  setZIndex(zIndex: number): void;
+};
+
+type MapEvent = "zoom_changed" | "bounds_changed" | "idle" | "click";
 
 export type KakaoMaps = {
   load(ready: () => void): void;
@@ -23,9 +31,12 @@ export type KakaoMaps = {
     content: HTMLElement;
     xAnchor: number;
     yAnchor: number;
-    zIndex: number;
+    clickable: boolean;
   }) => Overlay;
-  event: { addListener(target: KakaoMap, type: "zoom_changed", listener: () => void): void };
+  event: {
+    addListener(target: KakaoMap, type: MapEvent, listener: () => void): void;
+    removeListener(target: KakaoMap, type: MapEvent, listener: () => void): void;
+  };
 };
 
 declare global {

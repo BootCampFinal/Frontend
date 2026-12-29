@@ -22,19 +22,25 @@ export type RoomPin = {
   color: string;
   /** 하루에만 담았으면 그날의 순서, 여러 날이면 날짜 수, 담지 않은 후보지는 null */
   text: string | null;
+  /** 며칠의 몇 번째인지 모두 */
+  stops: Stop[];
   /** 화면 읽기 프로그램이 읽는 설명 */
   label: string;
 };
 
-/** 후보지마다 핀 하나를 만든다. 색과 번호는 저장된 값이 아니라 일정에서 계산한다 (F-MAP-03). */
-export function toRoomPins({ tags, places, planItems }: PinSource): RoomPin[] {
+/**
+ * 후보지마다 핀 하나를 만든다. 색과 번호는 저장된 값이 아니라 일정에서 계산한다 (F-MAP-03).
+ * `onlyDay`를 주면 여러 날에 담은 곳도 그날의 색과 순서로 보인다.
+ */
+export function toRoomPins({ tags, places, planItems }: PinSource, onlyDay?: number): RoomPin[] {
   const tagById = new Map(tags.map((tag) => [tag.id, tag]));
   const stopsByPlace = findStops(planItems);
 
   return places.map((place) => {
     const tag = tagById.get(place.tagId);
     const stops = stopsByPlace.get(place.id) ?? [];
-    const dayCount = new Set(stops.map((stop) => stop.day)).size;
+    const seen = onlyDay === undefined ? stops : stops.filter(({ day }) => day === onlyDay);
+    const dayCount = new Set(seen.map((stop) => stop.day)).size;
     const where = stops.map((stop) => `${stop.day}일차 ${stop.order}번째`).join(", ");
 
     return {
@@ -42,14 +48,15 @@ export function toRoomPins({ tags, places, planItems }: PinSource): RoomPin[] {
       latitude: place.latitude,
       longitude: place.longitude,
       tagCode: TAG_CODES.find((code) => code === tag?.code) ?? "ETC",
-      color: stops.length ? dayColor(stops[0].day) : NO_DAY_COLOR,
-      text: pinText(stops, dayCount),
+      color: seen.length ? dayColor(seen[0].day) : NO_DAY_COLOR,
+      text: pinText(seen, dayCount),
+      stops,
       label: [place.name, tag?.name, where || "후보지"].filter(Boolean).join(", "),
     };
   });
 }
 
-type Stop = { day: number; order: number };
+export type Stop = { day: number; order: number };
 
 function pinText(stops: Stop[], dayCount: number) {
   if (dayCount > 1) return `${dayCount}일`;

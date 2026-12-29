@@ -59,3 +59,9 @@ test("태그를 핀에 넘기고, 찾지 못한 태그와 모르는 코드는 �
   const pins = pinsOf([], [place(1, 2), place(2, 99), place(3, 3)]);
   expect(pins.map((pin) => pin.tagCode)).toEqual(["CUSTOM", "ETC", "ETC"]);
 });
+
+test("하루만 골라 보면 여러 날에 담은 곳도 그날의 색과 순서로 보인다", () => {
+  const items = [item(1, 1, 0), item(2, 3, 0), item(1, 3, 1)];
+  const [pin] = toRoomPins({ tags, places: [place(1), place(2)], planItems: items }, 3);
+  expect(pin).toMatchObject({ color: dayColor(3), text: "2", stops: [{ day: 1, order: 1 }, { day: 3, order: 2 }] });
+});
