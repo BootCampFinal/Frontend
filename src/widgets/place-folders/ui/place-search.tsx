@@ -30,7 +30,7 @@ export function PlaceSearch({ roomId, folders, places, onBack, onFound, onChange
 
   const shown = failed === "first" ? undefined : found?.items;
   useEffect(() => {
-    if (!shown) return;
+    if (!shown?.length) return; // 결과가 없을 때 빈 목록을 새로 넘기면 보던 지도가 움직인다
     onFound(shown);
     return () => onFound([]);
   }, [shown, onFound]);
