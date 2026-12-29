@@ -2,29 +2,49 @@
 
 import Image from "next/image";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
-import type { Schemas } from "@/shared/api";
+import type { Place, Tag } from "@/entities/place";
+import { isShown, type PlanFilter, type PlanItem } from "@/entities/plan-item";
+import type { FoundPlace } from "@/features/search-place";
+import type { ToastContent } from "@/shared/ui";
 import { loadKakaoMaps } from "../api/load-kakao-maps";
 import { focusPoints } from "../model/map-focus";
 import { openMap, type OpenMap } from "../model/open-map";
-import { NO_DAY_COLOR, toRoomPins, type PinSource } from "../model/room-pins";
+import { NO_DAY_COLOR, toRoomPins } from "../model/room-pins";
+import { MapFilters } from "./map-filters";
 import { MapPin } from "./map-pin";
+import { PinCard } from "./pin-card";
 import { PinOverlay } from "./pin-overlay";
 import { ZoomButtons } from "./zoom-buttons";
 
-type Props = Omit<PinSource, "places"> & {
-  places: (PinSource["places"][number] & Pick<Schemas["StatePlace"], "publicPlaceId">)[];
+type Props = {
+  roomId: number;
+  tags: Tag[];
+  places: Place[];
+  planItems: PlanItem[];
+  dates: string[];
   /** 고른 일차. 지도는 그날 담은 곳들에 맞춰 열린다. */
   day: number;
   /** 장소 찾기의 결과. 있는 동안에는 이 곳들만 보인다. */
-  found: Schemas["SearchedPlaceView"][];
+  found: FoundPlace[];
+  filter: PlanFilter;
+  /** 핀을 누른 후보지 */
+  chosen?: number;
+  editable: boolean;
+  onFilter: (filter: PlanFilter) => void;
+  /** 핀을 눌렀다. 카드를 닫으면 값이 없다. */
+  onChoose: (placeId?: number) => void;
+  onShowInList: () => void;
+  onToast: (toast?: ToastContent) => void;
+  onChanged: () => void;
 };
 
 /** 담은 곳과 검색 결과를 핀으로 보여 주는 지도. 감싸는 칸을 가득 채운다. */
-export function RoomMap({ tags, places, planItems, day, found }: Props) {
+export function RoomMap({ tags, places, planItems, dates, day, found, filter, chosen, onFilter, onChoose, ...card }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<OpenMap>();
   const [failed, setFailed] = useState(false);
   const [first] = useState(() => new Set(places.map(({ id }) => id))); // 처음부터 있던 핀은 떨어지지 않는다
+  const lastFilter = useRef(filter);
 
   useEffect(() => {
     let gone = false;
@@ -45,16 +65,41 @@ export function RoomMap({ tags, places, planItems, day, found }: Props) {
     };
   }, []);
 
-  // 다른 사람이 무엇을 담아도 보던 자리는 그대로 둔다. 날짜나 검색 결과가 바뀔 때만 옮긴다
-  const focus = useEffectEvent(() => map?.show(focusPoints({ places, planItems, day, found })));
-  useEffect(() => focus(), [map, day, found]);
-
-  const pins = toRoomPins({ tags, places, planItems });
-  const added = new Set(places.map(({ publicPlaceId }) => publicPlaceId));
   const foundIds = new Set<number | null>(found.map(({ publicPlaceId }) => publicPlaceId));
+  const isVisible = (place: Place) =>
+    found.length > 0 ? foundIds.has(place.publicPlaceId) : isShown(filter, place, planItems);
+
+  // 다른 사람이 무엇을 담아도 보던 자리는 그대로 둔다. 날짜나 조건, 검색 결과가 바뀔 때만 옮긴다
+  const focus = useEffectEvent(() => {
+    const filtered = lastFilter.current !== filter;
+    lastFilter.current = filter;
+    const shown = places.filter(isVisible);
+    if (filtered && shown.length === 0) return;
+    const ofDay = places.filter((place) => isShown({ ...filter, day }, place, planItems));
+    map?.show(focusPoints(found, filtered ? [] : ofDay, shown, places));
+  });
+  useEffect(() => focus(), [map, day, filter, found]);
+
+  const clearChosen = useEffectEvent(() => onChoose(undefined));
+  useEffect(() => {
+    if (!map) return;
+    const listener = () => clearChosen();
+    map.maps.event.addListener(map.map, "click", listener);
+    return () => map.maps.event.removeListener(map.map, "click", listener);
+  }, [map]);
+
+  const pins = toRoomPins({ tags, places, planItems }, typeof filter.day === "number" ? filter.day : undefined);
+  const added = new Set(places.map(({ publicPlaceId }) => publicPlaceId));
+  const usedTags = tags.filter(({ id }) => id === filter.tagId || places.some(({ tagId }) => tagId === id));
+  const chosenPlace = places.find((place) => place.id === chosen && isVisible(place)); // 그사이 지워지면 카드도 닫힌다
+
+  function closeCard() {
+    onChoose(undefined);
+    box.current?.querySelector<HTMLElement>(`[data-pin="${chosen}"] button`)?.focus();
+  }
 
   return (
-    <div className="relative isolate size-full">
+    <div className="relative isolate size-full overflow-hidden">
       <div ref={box} className="size-full" />
       {map && (
         <>
@@ -63,9 +108,18 @@ export function RoomMap({ tags, places, planItems, day, found }: Props) {
               key={pin.placeId}
               on={map}
               at={pin}
-              visible={found.length === 0 || foundIds.has(places[index].publicPlaceId)}
+              visible={isVisible(places[index])}
+              front={pin.placeId === chosenPlace?.id}
             >
-              <MapPin pin={pin} index={index} isNew={!first.has(pin.placeId)} />
+              <div data-pin={pin.placeId}>
+                <MapPin
+                  pin={pin}
+                  index={index}
+                  isNew={!first.has(pin.placeId)}
+                  title={pin.placeId === chosenPlace?.id ? chosenPlace.name : undefined}
+                  onPick={() => onChoose(pin.placeId)}
+                />
+              </div>
             </PinOverlay>
           ))}
           {found
@@ -79,7 +133,21 @@ export function RoomMap({ tags, places, planItems, day, found }: Props) {
                 />
               </PinOverlay>
             ))}
+          <MapFilters dayCount={dates.length} tags={usedTags} filter={filter} onFilter={onFilter} />
           <ZoomButtons on={map} />
+          {chosenPlace && (
+            <PinCard
+              key={chosenPlace.id}
+              {...card}
+              on={map}
+              place={chosenPlace}
+              tag={tags.find(({ id }) => id === chosenPlace.tagId)}
+              stops={pins.find(({ placeId }) => placeId === chosenPlace.id)!.stops}
+              dates={dates}
+              planItems={planItems}
+              onClose={closeCard}
+            />
+          )}
         </>
       )}
       {!map && (

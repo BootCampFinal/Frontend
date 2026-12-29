@@ -9,7 +9,9 @@ export function ZoomButtons({ on: { maps, map } }: { on: OpenMap }) {
   const [level, setLevel] = useState(() => map.getLevel());
 
   useEffect(() => {
-    maps.event.addListener(map, "zoom_changed", () => setLevel(map.getLevel()));
+    const update = () => setLevel(map.getLevel());
+    maps.event.addListener(map, "zoom_changed", update);
+    return () => maps.event.removeListener(map, "zoom_changed", update);
   }, [maps, map]);
 
   const button = (label: string, icon: string, next: number) => (

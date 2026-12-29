@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
+import { isShown, SHOW_ALL, type PlanFilter } from "@/entities/plan-item";
 import { canEdit, type RoomState } from "@/entities/room";
 import type { FoundPlace } from "@/features/search-place";
 import { firstDay, tripDates, tripText } from "@/shared/lib";
@@ -25,10 +26,31 @@ export function OpenRoom({ state, justCreated, onReload }: Props) {
   const [search, setSearch] = useState<"never" | "open" | "closed">("never");
   const [found, setFound] = useState<FoundPlace[]>([]);
   const [picked, setPicked] = useState<number>();
+  const [wanted, setWanted] = useState(SHOW_ALL); // 골라 보는 날짜와 태그
+  const [aim, setAim] = useState<{ placeId: number }>(); // 누른 핀. 다시 누르면 새 값이라 목록이 다시 따라간다
   const [toast, setToast] = useState<ToastContent>();
   const dates = tripDates(room);
   // 다른 사람이 기간을 줄여 고른 날이 없어지면 마지막 날을 고른다
   const day = Math.min(picked ?? firstDay(dates), dates.length);
+
+  // 다른 사람이 그 날이나 태그를 없애면 그 조건은 푼다. 그대로면 같은 값을 써서 지도가 움직이지 않는다
+  const dayGone = typeof wanted.day === "number" && wanted.day > dates.length;
+  const tagGone = wanted.tagId !== undefined && !tags.some(({ id }) => id === wanted.tagId);
+  if (dayGone || tagGone) setWanted({ day: dayGone ? "all" : wanted.day, tagId: tagGone ? undefined : wanted.tagId });
+  const shownPlaces = places.filter((place) => isShown(wanted, place, planItems));
+  const inPlan = planItems.some(({ placeId, dayNumber }) => placeId === aim?.placeId && dayNumber !== null);
+
+  function filterBy(filter: PlanFilter) {
+    if (typeof filter.day === "number") setPicked(filter.day);
+    setWanted(filter);
+    setAim(undefined);
+  }
+
+  function showInList() {
+    setView(inPlan ? "plan" : "places");
+    if (!inPlan) setSearch("closed");
+    setAim(aim && { ...aim });
+  }
 
   function openInvite() {
     setDialog("invite");
@@ -116,7 +138,9 @@ export function OpenRoom({ state, justCreated, onReload }: Props) {
               roomId={room.id}
               folders={folders}
               tags={tags}
-              places={places}
+              places={shownPlaces}
+              filtered={shownPlaces.length < places.length}
+              aim={inPlan ? undefined : aim}
               dates={dates}
               planItems={planItems}
               editable={editable}
@@ -143,6 +167,8 @@ export function OpenRoom({ state, justCreated, onReload }: Props) {
             places={places}
             tags={tags}
             day={day}
+            filter={wanted}
+            aim={aim}
             editable={editable}
             onPickDay={setPicked}
             onToast={setToast}
@@ -151,7 +177,23 @@ export function OpenRoom({ state, justCreated, onReload }: Props) {
         </section>
 
         <section aria-label="지도" className={`min-w-0 flex-1 ${panel("map")}`}>
-          <RoomMap tags={tags} places={places} planItems={planItems} day={day} found={found} />
+          <RoomMap
+            roomId={room.id}
+            tags={tags}
+            places={places}
+            planItems={planItems}
+            dates={dates}
+            day={day}
+            found={found}
+            filter={wanted}
+            chosen={aim?.placeId}
+            editable={editable}
+            onFilter={filterBy}
+            onChoose={(placeId) => setAim(placeId === undefined ? undefined : { placeId })}
+            onShowInList={showInList}
+            onToast={setToast}
+            onChanged={onReload}
+          />
         </section>
       </main>
 
