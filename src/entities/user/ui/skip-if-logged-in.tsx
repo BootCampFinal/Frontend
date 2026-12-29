@@ -10,10 +10,16 @@ export function SkipIfLoggedIn({ next }: { next?: string }) {
   const router = useRouter();
 
   useEffect(() => {
+    let gone = false;
     fetchMe().then(
-      () => router.replace(safeReturnTo(next)),
+      () => {
+        if (!gone) router.replace(safeReturnTo(next));
+      },
       () => {}, // 로그인하지 않았거나 확인하지 못했으면 화면을 그대로 쓴다
     );
+    return () => {
+      gone = true;
+    };
   }, [router, next]);
 
   return null;
