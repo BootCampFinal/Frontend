@@ -11,6 +11,8 @@ const members = [
 ];
 const usable = { code: "Xk3v9Qp2", expired: false, linkRole: "VIEWER" };
 const expired = { code: null, expired: true, linkRole: "VIEWER" };
+const router = vi.hoisted(() => ({ replace: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => router }));
 const onClose = vi.fn();
 const onChanged = vi.fn();
 const dialog = (myMemberId = 1, version = 5, now = members) => (
@@ -24,6 +26,7 @@ beforeEach(() => {
   server.mockReset();
   onClose.mockReset();
   onChanged.mockReset();
+  router.replace.mockReset();
   vi.stubGlobal("fetch", server);
 });
 afterEach(() => {
@@ -264,4 +267,73 @@ test("링크를 받지 못하면 한 번 더 해 보고, 또 실패하면 다시
   accept(usable);
   await userEvent.click(button("다시 불러오기"));
   expect(await link()).toBeInTheDocument();
+});
+
+test("링크 권한 저장이 내보내기보다 늦게 끝나도 옛 링크로 돌아가지 않는다", async () => {
+  accept(usable);
+  open();
+  await link();
+  let saved = (_: Response) => {};
+  server.mockReturnValueOnce(new Promise((resolve) => (saved = resolve)));
+  await userEvent.click(button("함께 고치기"));
+  await askToRemove("민수");
+  accept({ id: 3, version: 6 });
+  accept({ ...usable, code: "New1" });
+  await userEvent.click(button("내보내기"));
+  expect(await link()).toHaveValue("localhost:3000/i/New1");
+  await act(async () => saved(Response.json({ success: true, data: { id: 7, version: 7 }, error: null })));
+  expect(await link()).toHaveValue("localhost:3000/i/New1");
+});
+
+test("편집자와 뷰어는 한 번 더 확인하고 나가서 회의실 목록으로 간다", async () => {
+  accept(usable);
+  open(2);
+  await link();
+  await userEvent.click(button("나가기"));
+  expect(screen.getByRole("dialog", { name: "이 회의실에서 나갈까요?" })).toHaveTextContent("초대 링크가 필요해요");
+  await userEvent.click(button("그대로 있기"));
+  expect(calls()).toHaveLength(1);
+
+  await userEvent.click(button("나가기"));
+  accept(null);
+  await userEvent.click(button("나가기"));
+  expect(calls().at(-1)).toBe("DELETE /api/rooms/7/members/me");
+  expect(router.replace).toHaveBeenCalledExactlyOnceWith("/rooms");
+});
+
+test("나가지 못하면 알리고 다시 누를 수 있다. 그사이 내보내졌으면 나간 것으로 본다", async () => {
+  accept(usable);
+  open(3);
+  await link();
+  await userEvent.click(button("나가기"));
+  refuse(500, "INTERNAL_ERROR");
+  await userEvent.click(button("나가기"));
+  expect(await screen.findByRole("alert")).toHaveTextContent("나가지 못했어요");
+  expect(router.replace).not.toHaveBeenCalled();
+  refuse(404, "NOT_FOUND");
+  await userEvent.click(button("나가기"));
+  expect(router.replace).toHaveBeenCalledExactlyOnceWith("/rooms");
+});
+
+test("방장이 나가기를 누르면 나갈 수 없다고 알린다 (T-27)", async () => {
+  accept(usable);
+  open();
+  await link();
+  await userEvent.click(button("나가기"));
+  expect(screen.getByRole("alert")).toHaveTextContent("방장은 나갈 수 없습니다회의실 삭제만 할 수 있습니다.");
+  expect(calls()).toHaveLength(1);
+});
+
+test("링크가 만료됐거나 불러오지 못해도 일행은 나갈 수 있다", async () => {
+  accept(expired);
+  const { unmount } = open(3);
+  await screen.findByRole("alert");
+  await userEvent.click(button("나가기"));
+  expect(screen.getByRole("dialog", { name: "이 회의실에서 나갈까요?" })).toBeInTheDocument();
+  unmount();
+  refuse(500, "INTERNAL_ERROR");
+  refuse(500, "INTERNAL_ERROR");
+  open(3);
+  await screen.findByRole("alert");
+  expect(button("나가기")).toBeInTheDocument();
 });
