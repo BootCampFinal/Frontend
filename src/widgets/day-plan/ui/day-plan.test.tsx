@@ -9,6 +9,7 @@ import { Toast, type ToastContent } from "@/shared/ui";
 import { DayPlan } from "./day-plan";
 
 const onChanged = vi.fn();
+const onSaveStatus = vi.fn();
 
 beforeEach(() => {
   server.mockReset();
@@ -37,7 +38,7 @@ function Screen(changed: Changed) {
     <>
       <DayPlan
         roomId={7} version={1} dates={dates} items={first} places={places} tags={[]} day={1} editable
-        onPickDay={vi.fn()} onToast={setToast} onChanged={onChanged} {...changed}
+        onPickDay={vi.fn()} onToast={setToast} onSaveStatus={onSaveStatus} onChanged={onChanged} {...changed}
       />
       <Toast toast={toast} onToast={setToast} />
     </>
@@ -49,11 +50,13 @@ const openMenu = (name: string) => userEvent.click(screen.getByRole("button", { 
 const press = (name: string) => userEvent.click(screen.getByRole("button", { name }));
 const menuItems = () => within(screen.getByRole("dialog")).getAllByRole("button").map((button) => button.textContent);
 
+const always = ["시각과 메모 적기", "일정에서 빼기"];
+
 test.each([
-  ["감천문화마을", ["위로 옮기기", "아래로 옮기기", "다른 날로 옮기기"]],
-  ["부산역", ["아래로 옮기기", "다른 날로 옮기기"]],
-  ["흰여울문화마을", ["위로 옮기기", "다른 날로 옮기기"]],
-  ["전포카페거리", ["다른 날로 옮기기"]],
+  ["감천문화마을", ["위로 옮기기", "아래로 옮기기", "다른 날로 옮기기", ...always]],
+  ["부산역", ["아래로 옮기기", "다른 날로 옮기기", ...always]],
+  ["흰여울문화마을", ["위로 옮기기", "다른 날로 옮기기", ...always]],
+  ["전포카페거리", ["다른 날로 옮기기", ...always]],
 ])("누를 수 없는 것은 메뉴에 없다: %s", async (name, expected) => {
   render(<Screen />);
   await openMenu(name);
@@ -63,7 +66,13 @@ test.each([
 test("날짜를 정하지 않은 회의실에서는 다른 날로 옮길 수 없다", async () => {
   render(<Screen dates={[]} items={[item(1, null, 0), item(2, null, 1)]} />);
   await openMenu("부산역");
-  expect(menuItems()).toEqual(["아래로 옮기기"]);
+  expect(menuItems()).toEqual(["아래로 옮기기", ...always]);
+});
+
+test("날짜를 정하지 않은 회의실에 하나만 담았어도 메뉴가 있다", async () => {
+  render(<Screen dates={[]} items={[item(1, null, 0)]} />);
+  await openMenu("부산역");
+  expect(menuItems()).toEqual(always);
 });
 
 test("위아래로 옮기면 저장을 기다리지 않고 바뀌고, 어느 항목 앞인지를 보낸다", async () => {
@@ -211,8 +220,153 @@ test("고르는 사이 다른 일행이 지우면 창이 닫힌다", async () =>
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 });
 
-test("보기만 하는 사람은 옮길 수 없다", () => {
-  render(<Screen editable={false} />);
+test("보기만 하는 사람은 옮기거나 고치거나 뺄 수 없지만 시각과 메모는 보인다", () => {
+  render(<Screen editable={false} items={[{ ...first[0], startTime: "13:00", memo: "편한 신발" }, ...first.slice(1)]} />);
+  expect(names("1일차")[0]).toBe("1부산역13:00편한 신발");
   expect(names("1일차")).toHaveLength(3);
   expect(screen.queryByRole("button", { name: /메뉴/ })).not.toBeInTheDocument();
+});
+
+test("일정에서 빼면 묻지 않고 바로 빠지고, 초점은 옆 카드로 간다", async () => {
+  render(<Screen />);
+  accept({ undoId: 303, version: 2 });
+  await openMenu("감천문화마을");
+  await press("일정에서 빼기");
+  expect(names("1일차")).toEqual(["1부산역", "2흰여울문화마을"]);
+  expect(screen.getByRole("button", { name: "흰여울문화마을 메뉴" })).toHaveFocus();
+  expect(await screen.findByText("감천문화마을을 1일차에서 뺐어요. 후보지에는 남아 있어요")).toBeInTheDocument();
+  expect(calls()).toEqual(["DELETE /api/rooms/7/plan-items/2"]);
+  expect(onChanged).toHaveBeenCalledOnce();
+  expect(screen.queryByRole("button", { name: "되돌리기" })).not.toBeInTheDocument();
+  expect(onSaveStatus.mock.calls.flat()).toEqual(["idle", "saving", "idle"]);
+});
+
+test("날짜 미정 칸의 마지막 하나를 빼면 칸이 숨는다", async () => {
+  render(<Screen items={[...first, item(5, null, 0, 4)]} />);
+  accept({ undoId: 303, version: 2 });
+  await userEvent.click(within(screen.getByRole("region", { name: "날짜 미정" })).getByRole("button"));
+  await press("일정에서 빼기");
+  expect(screen.queryByRole("region", { name: "날짜 미정" })).not.toBeInTheDocument();
+  expect(await screen.findByText("전포카페거리를 날짜 미정에서 뺐어요. 후보지에는 남아 있어요")).toBeInTheDocument();
+});
+
+test("빼지 못하면 카드가 돌아오고 다시 할 수 있다", async () => {
+  render(<Screen />);
+  refuse(500, "INTERNAL_ERROR");
+  await openMenu("부산역");
+  await press("일정에서 빼기");
+  expect(await screen.findByText("일정에서 빼지 못했어요")).toBeInTheDocument();
+  expect(names("1일차")).toHaveLength(3);
+  accept({ undoId: 303, version: 2 });
+  await press("다시 하기");
+  expect(names("1일차")).toEqual(["1감천문화마을", "2흰여울문화마을"]);
+});
+
+test("다른 사람이 먼저 뺀 것도 뺀 것으로 알린다", async () => {
+  render(<Screen />);
+  refuse(404, "NOT_FOUND");
+  await openMenu("부산역");
+  await press("일정에서 빼기");
+  expect(await screen.findByText(/부산역을 1일차에서 뺐어요/)).toBeInTheDocument();
+});
+
+test("옮기는 저장이 끝난 뒤에 빼고, 뺀 것의 옮기기 실패는 알리지 않는다", async () => {
+  render(<Screen />);
+  const { promise, resolve } = Promise.withResolvers<Response>();
+  server.mockReturnValueOnce(promise);
+  accept({ undoId: 303, version: 2 });
+  await openMenu("부산역");
+  await press("아래로 옮기기");
+  await openMenu("부산역");
+  await press("일정에서 빼기");
+  expect(calls()).toHaveLength(1);
+  await act(async () => resolve(Response.json({ success: false, data: null, error: { code: "INTERNAL_ERROR" } }, { status: 500 })));
+  expect(await screen.findByText(/부산역을 1일차에서 뺐어요/)).toBeInTheDocument();
+  expect(calls()).toHaveLength(2);
+  expect(names("1일차")).toEqual(["1감천문화마을", "2흰여울문화마을"]);
+});
+
+test("t42 같은 곳을 두 날짜에 담았으면 고른 항목의 시각과 메모만 열린다", async () => {
+  render(<Screen items={[{ ...item(1, 1, 0), startTime: "13:00", memo: "점심" }, { ...item(9, 2, 0, 1), memo: "저녁" }]} />);
+  await userEvent.click(within(screen.getByRole("region", { name: "2일차" })).getByRole("button", { name: "부산역 메뉴" }));
+  await press("시각과 메모 적기");
+  const dialog = screen.getByRole("dialog", { name: "부산역" });
+  expect(dialog).toHaveTextContent("2일차 · 1월 23일 토");
+  expect(within(dialog).getByRole("textbox")).toHaveValue("저녁");
+  accept({ id: 9, version: 2, skippedFields: [] });
+  await userEvent.type(within(dialog).getByRole("textbox"), "!");
+  await press("다 했어요");
+  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  expect(calls()).toEqual(["PATCH /api/rooms/7/plan-items/9"]);
+  expect(sentBody()).toEqual({ memo: "저녁!" });
+  await waitFor(() => expect(onSaveStatus).toHaveBeenLastCalledWith("idle"));
+});
+
+test("고치는 창에서도 뺄 수 있고, 내가 뺀 것은 다른 사람이 뺐다고 하지 않는다", async () => {
+  const { rerender } = render(<Screen />);
+  await openMenu("전포카페거리");
+  await press("시각과 메모 적기");
+  accept({ undoId: 303, version: 2 });
+  await press("일정에서 빼기");
+  expect(names("2일차")).toEqual([]);
+  expect(await screen.findByText(/전포카페거리를 2일차에서 뺐어요/)).toBeInTheDocument();
+  rerender(<Screen version={2} items={first.slice(0, 3)} />);
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+});
+
+test("고치는 사이 다른 사람이 빼면 알리고, 닫으면 다시 뜨지 않는다", async () => {
+  const { rerender } = render(<Screen />);
+  await openMenu("부산역");
+  await press("시각과 메모 적기");
+  rerender(<Screen version={2} items={first.slice(1)} />);
+  expect(screen.getByRole("dialog", { name: "다른 사람이 이 장소를 먼저 뺐어요" })).toBeInTheDocument();
+  await userEvent.click(screen.getAllByRole("button", { name: "닫기" })[1]);
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+});
+
+test("고치는 사이 보기만 할 수 있게 바뀌면 창이 닫힌다", async () => {
+  const { rerender } = render(<Screen />);
+  await openMenu("부산역");
+  await press("시각과 메모 적기");
+  rerender(<Screen editable={false} />);
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+});
+
+/** 1일차의 부산역과 흰여울, 2일차의 전포만 명소다. 1일차의 감천은 음식점이다. */
+const sights: Changed = {
+  tags: [{ id: 21, name: "명소", code: "SIGHT" }, { id: 22, name: "음식점", code: "FOOD" }],
+  places: places.map((place) => (place.id === 2 ? { ...place, tagId: 22 } : place)),
+};
+const onlySights = { day: "all", tagId: 21 } as const;
+
+test("태그로 골라 본 채 빼면 숨은 카드를 건너뛰고 보이는 옆 카드로 초점이 간다", async () => {
+  render(<Screen {...sights} filter={onlySights} />);
+  accept({ undoId: 303, version: 2 });
+  await openMenu("부산역");
+  await press("일정에서 빼기");
+  expect(names("1일차")).toEqual(["2흰여울문화마을명소"]);
+  expect(screen.getByRole("button", { name: "흰여울문화마을 메뉴" })).toHaveFocus();
+});
+
+test("태그로 골라 본 채 그날의 마지막을 빼면 날이 숨고, 초점은 남은 첫 날로 간다", async () => {
+  render(<Screen {...sights} filter={onlySights} />);
+  accept({ undoId: 303, version: 2 });
+  await openMenu("전포카페거리");
+  await press("일정에서 빼기");
+  expect(screen.queryByRole("region", { name: "2일차" })).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: /^1일차/ })).toHaveFocus();
+});
+
+test("시각과 메모를 적는 사이 태그나 날짜를 바꿔도 적던 글이 그대로다", async () => {
+  const { rerender } = render(<Screen {...sights} filter={onlySights} />);
+  await openMenu("부산역");
+  await press("시각과 메모 적기");
+  accept({ id: 1, version: 2, skippedFields: [] });
+  await userEvent.type(screen.getByRole("textbox", { name: "메모" }), "편한 신발");
+  rerender(<Screen {...sights} filter={{ day: 2, tagId: 22 }} />);
+  expect(screen.queryByRole("region", { name: "1일차" })).not.toBeInTheDocument();
+  expect(screen.getByRole("textbox", { name: "메모" })).toHaveValue("편한 신발");
+  await press("다 했어요");
+  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  expect(sentBody()).toEqual({ memo: "편한 신발" });
 });

@@ -6,6 +6,7 @@ export { NoticeScreen } from "./notice-screen";
 export { INK } from "./pin-colors";
 export { PIN, PinShape } from "./pin-shape";
 export { PrimaryButton, PrimaryLink } from "./primary-button";
+export { SaveSign } from "./save-sign";
 export { TextArea, TextField } from "./text-field";
 export { Toast, type ToastContent } from "./toast";
 export { WarningBox, type Warning } from "./warning-box";

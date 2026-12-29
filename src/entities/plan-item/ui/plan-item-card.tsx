@@ -1,3 +1,4 @@
+import Image from "next/image";
 import type { ReactNode } from "react";
 
 type Props = {
@@ -5,7 +6,10 @@ type Props = {
   order: number;
   color: string;
   name: string;
-  /** 태그 자리. 시각과 메모는 10번 이슈에서 넣는다. */
+  /** 시작 시각. 「13:00」 */
+  time: string | null;
+  memo: string | null;
+  /** 태그 자리 */
   children?: ReactNode;
   /** 지도에서 이곳의 핀을 눌렀다. */
   chosen?: boolean;
@@ -14,7 +18,7 @@ type Props = {
 };
 
 /** 일정 카드. */
-export function PlanItemCard({ order, color, name, children, chosen = false, menu }: Props) {
+export function PlanItemCard({ order, color, name, time, memo, children, chosen = false, menu }: Props) {
   // 한계: 잡는 손잡이는 15번 이슈에서 넣는다.
   return (
     <div
@@ -28,7 +32,18 @@ export function PlanItemCard({ order, color, name, children, chosen = false, men
       </span>
       <div className="flex min-w-0 flex-1 flex-col items-start gap-[5px]">
         <p className="w-full truncate text-body font-bold">{name}</p>
-        {children}
+        {(children || time) && (
+          <div className="flex max-w-full min-w-0 items-center gap-[7px]">
+            {children}
+            {time && (
+              <p className="flex shrink-0 items-center gap-[3px] text-caption text-ink-soft">
+                <Image src="/images/icons/clock-small.svg" alt="" width={13} height={13} />
+                {time}
+              </p>
+            )}
+          </div>
+        )}
+        {memo && <p className="w-full truncate text-caption text-ink-soft">{memo}</p>}
       </div>
       {menu}
     </div>
