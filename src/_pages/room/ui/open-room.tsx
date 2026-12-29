@@ -14,7 +14,9 @@ type Props = { state: RoomState; justCreated: boolean; onReload: () => void };
 /** 불러온 회의실. 넓은 화면은 세 칸을 나란히, 좁은 화면은 하나씩 보여 준다. */
 export function OpenRoom({ state, justCreated, onReload }: Props) {
   const { room, places, planItems, members, myMemberId } = state;
-  const [dialog, setDialog] = useState(justCreated ? "created" : "none");
+  const owner = members.some(({ id, role }) => id === myMemberId && role === "OWNER");
+  // 방장이 만든 직후의 주소를 그대로 보내면 다른 일행도 연다
+  const [dialog, setDialog] = useState(justCreated && owner ? "created" : "none");
   const [view, setView] = useState<View>("plan");
   const [picked, setPicked] = useState<number>();
   const dates = tripDates(room);

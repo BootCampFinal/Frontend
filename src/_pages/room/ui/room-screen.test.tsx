@@ -153,3 +153,11 @@ test("불러오지 못하면 다시 불러올 수 있다", async () => {
   await userEvent.click(screen.getByRole("button", { name: "다시 불러오기" }));
   expect(await screen.findByText(/들어갈 수 없는 회의실입니다/)).toBeInTheDocument();
 });
+
+test.each([2, 3])("방장이 아니면 만든 직후의 주소로 열어도 「회의실을 만들었어요」가 뜨지 않는다: 일행 %i", async (myMemberId) => {
+  accept(state({ myMemberId }));
+  render(<RoomScreen roomId={7} justCreated />);
+  await screen.findByRole("heading", { level: 1 });
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(calls()).toEqual(["GET /api/rooms/7/state"]);
+});
