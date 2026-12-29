@@ -90,6 +90,33 @@ test("✕를 누르면 시각을 지운다", async () => {
   expect(sentBody()).toEqual({ startTime: null });
 });
 
+test("시각 상자가 열려 있어도 ✕에서 Enter를 누르면 시각을 지운다", async () => {
+  render(dialog({ startTime: "13:00" }));
+  await user.click(time());
+  saved();
+  act(() => screen.getByRole("button", { name: "시각 지우기" }).focus());
+  await user.keyboard("{Enter}");
+  expect(screen.queryByRole("radio")).not.toBeInTheDocument();
+  expect(time()).toHaveTextContent("시각 고르기");
+  await pause();
+  expect(sentBody()).toEqual({ startTime: null });
+});
+
+test("시각을 고르고 Enter를 누르거나 시각 칸에서 Enter를 누르면 상자만 닫는다", async () => {
+  render(dialog({ startTime: "13:00" }));
+  await user.click(time());
+  expect(screen.getByRole("radio", { name: "오후" })).toHaveFocus();
+  await user.keyboard("{Enter}");
+  expect(screen.queryByRole("radio")).not.toBeInTheDocument();
+  expect(time()).toHaveFocus();
+  await user.click(time());
+  act(() => time().focus());
+  await user.keyboard("{Enter}");
+  expect(screen.queryByRole("radio")).not.toBeInTheDocument();
+  expect(time()).toHaveTextContent("오후 1:00");
+  expect(on.onClose).not.toHaveBeenCalled();
+});
+
 test("t41 500자는 저장하고, 501자는 저장하지 않고 줄일 글자 수를 알린다", async () => {
   render(dialog());
   saved();
@@ -218,6 +245,16 @@ test("고치던 것을 다른 사람이 빼면 알리고, 적던 메모를 복�
   await press("메모 복사하기");
   expect(await navigator.clipboard.readText()).toBe("편한 신발");
   expect(screen.getByRole("button", { name: "복사했어요" })).toBeInTheDocument();
+});
+
+test("이미 저장한 메모도 저장하지 못했다고 하지 않고 복사하게 한다", async () => {
+  const { rerender } = render(dialog());
+  saved();
+  type("편한 신발");
+  await pause();
+  rerender(dialog({ version: 2, memo: "편한 신발", gone: true }));
+  expect(screen.getByRole("dialog")).toHaveTextContent("적은 메모도 함께 사라졌어요");
+  expect(screen.getByRole("dialog")).toHaveTextContent("감천문화마을 메모편한 신발");
 });
 
 test("메모를 적지 않았으면 뺐다고만 알린다", () => {

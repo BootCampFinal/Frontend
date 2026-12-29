@@ -30,7 +30,7 @@ export function GoneDialog({ name, memo, onClose }: Props) {
       <DialogHeader id="gone-title" title="다른 사람이 이 장소를 먼저 뺐어요" sheet onClose={onClose} />
       <div className="flex min-h-0 flex-col gap-[18px] px-4 pt-[18px] pb-[38px] sm:px-[31px] sm:pb-[31px]">
         <p className="shrink-0 text-body break-keep text-ink-soft">
-          {memo ? "고치던 메모는 저장하지 못했어요. 필요하면 복사해 두세요." : "이제 일정에 없어서 시각과 메모를 적을 수 없어요."}
+          {memo ? "적은 메모도 함께 사라졌어요. 필요하면 복사해 두세요." : "이제 일정에 없어서 시각과 메모를 적을 수 없어요."}
         </p>
         {memo && (
           <div className="flex min-h-0 flex-col gap-[3px] overflow-y-auto rounded-xl bg-tile px-[15px] py-[13px]">

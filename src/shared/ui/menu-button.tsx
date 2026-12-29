@@ -75,7 +75,7 @@ function Menu({ label, items, place, onClose }: MenuProps) {
     <dialog
       ref={menu}
       aria-label={label}
-      onClose={onClose}
+      onClose={(event) => !event.currentTarget.open && onClose()} // 개발 모드에서는 닫혔다가 다시 열린다
       onPointerDown={(event) => {
         if (event.target === event.currentTarget && isOutside(event)) onClose();
       }}

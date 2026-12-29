@@ -32,7 +32,8 @@ export function TimePicker({ ref, value, onChange }: Props) {
   const focusButton = () => box.current?.querySelector("button")?.focus();
 
   function onKeyDown(event: KeyboardEvent) {
-    if (!open || (event.key !== "Escape" && event.key !== "Enter")) return;
+    const chosen = event.key === "Enter" && event.target instanceof HTMLInputElement; // 버튼에서 누른 Enter는 그 버튼이 받는다
+    if (!open || (event.key !== "Escape" && !chosen)) return;
     event.preventDefault(); // 이 상자만 닫고 창은 그대로 둔다
     close();
     focusButton();
