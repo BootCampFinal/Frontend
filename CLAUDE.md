@@ -14,9 +14,9 @@
 
 ## 코드 규칙
 
-- 폴더와 의존 방향은 `../docs/conventions.md`를 따른다. `python .github/scripts/structure_check.py`로 검사한다. Windows에서 `python`이 안 되면 `py`를 쓴다.
+- 폴더와 의존 방향은 `../docs/conventions.md`의 「Frontend」(FSD)를 따른다. `npm run fsd`와 `python .github/scripts/structure_check.py`로 검사한다. Windows에서 `python`이 안 되면 `py`를 쓴다. 실패하면 검사가 아니라 코드를 고친다.
 - API 타입은 Backend에서 자동 생성한 것을 쓴다. 손으로 고치거나 따로 만들지 않는다.
-- 서버는 `src/shared/api/client.ts`의 `request`로만 부른다. 오류는 `message`가 아니라 `code`로 구분한다.
+- 서버는 `@/shared/api`의 `request`로만 부른다. 오류는 `message`가 아니라 `code`로 구분한다.
 - 필요한 API가 없거나 모양이 다르면 임시로 맞추지 말고 알린다. 승인받았을 때만 08 명세의 예시로 가짜 응답을 만든다.
 - 고친 칸만 서버로 보낸다. 새로 받은 내용이 입력 중인 칸을 덮어쓰지 않게 한다.
 - WebSocket은 신호로만 쓴다. 저장은 API로 하고, 내용은 API-11로 받는다. 끊기면 다시 연결한다.
@@ -24,7 +24,7 @@
 - 비어 있을 때, 불러오는 중, 실패했을 때의 화면을 함께 만든다.
 - 동시 편집을 바꾸면 브라우저 두 개로 확인한다. 규칙은 `../docs/decisions/`의 0001과 0002에 있다.
 - 브라우저로 전달되는 환경변수에 비밀값을 넣지 않는다.
-- CSS는 Tailwind CSS로 쓴다. 함께 쓰는 색과 글자 크기는 `src/app/globals.css`의 `@theme`에 둔다.
+- CSS는 Tailwind CSS로 쓴다. 함께 쓰는 색과 글자 크기는 `src/_app/styles/globals.css`의 `@theme`에 둔다.
 - 테스트는 Vitest와 Testing Library로 쓰고, 테스트할 파일 옆에 `이름.test.tsx`로 둔다.
 
 ## 명령
@@ -34,6 +34,7 @@
 - 코드 검사: `npm run lint`
 - 빌드: `npm run build`
 - 테스트: `npm test`
+- 폴더 사이 import 검사: `npm run fsd`
 - API 타입 만들기: `npm run api:types` (Backend를 켜는 방법은 README의 「서버 연결」)
 
 ---

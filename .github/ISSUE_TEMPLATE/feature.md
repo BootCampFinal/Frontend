@@ -24,7 +24,7 @@ labels: ""
 - 포함하지 않음: <!-- 다른 이슈의 몫은 그 이슈의 제목으로 적습니다 -->
 
 ## 건드리는 곳
-<!-- conventions.md의 폴더. Backend 예: room, trip(room.api 구현) / Frontend 예: src/features/plan, src/app -->
+<!-- conventions.md의 폴더. Backend 예: room: Room, trip: Itinerary(room의 TripPlanPort 구현) / Frontend 예: src/widgets/day-plan, src/features/add-place -->
 -
 
 ## 연결
