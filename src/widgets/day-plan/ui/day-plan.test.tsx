@@ -1,0 +1,172 @@
+import { act, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { useState } from "react";
+import { beforeEach, expect, test, vi } from "vitest";
+import type { Place } from "@/entities/place";
+import type { Day, PlanItem } from "@/entities/plan-item";
+import { accept, calls, refuse, sentBody, server } from "@/shared/lib/fake-server";
+import { Toast, type ToastContent } from "@/shared/ui";
+import { DayPlan } from "./day-plan";
+
+const onChanged = vi.fn();
+
+beforeEach(() => {
+  server.mockReset();
+  onChanged.mockReset();
+  vi.stubGlobal("fetch", server);
+});
+
+const NAMES = ["부산역", "감천문화마을", "흰여울문화마을", "전포카페거리"];
+const places = NAMES.map(
+  (name, index): Place => ({
+    id: index + 1, name, folderId: 11, tagId: 21, address: null, latitude: 35.1, longitude: 129,
+    description: null, source: "MANUAL", publicPlaceId: null, createdByNickname: "영희",
+  }),
+);
+const item = (id: number, dayNumber: Day, position: number, placeId = id): PlanItem => ({
+  id, dayNumber, position, placeId, startTime: null, memo: null, createdByNickname: "영희",
+});
+const first = [item(1, 1, 0), item(2, 1, 1), item(3, 1, 2), item(4, 2, 0)];
+const dates = ["2027-01-22", "2027-01-23", "2027-01-24"];
+
+type Changed = Partial<Parameters<typeof DayPlan>[0]>;
+
+function Screen(changed: Changed) {
+  const [toast, setToast] = useState<ToastContent>();
+  return (
+    <>
+      <DayPlan
+        roomId={7} version={1} dates={dates} items={first} places={places} tags={[]} day={1} editable
+        onPickDay={vi.fn()} onToast={setToast} onChanged={onChanged} {...changed}
+      />
+      <Toast toast={toast} onToast={setToast} />
+    </>
+  );
+}
+const names = (day: string) =>
+  within(screen.getByRole("region", { name: day })).queryAllByRole("listitem").map((card) => card.textContent);
+const openMenu = (name: string) => userEvent.click(screen.getByRole("button", { name: `${name} 메뉴` }));
+const press = (name: string) => userEvent.click(screen.getByRole("button", { name }));
+const menuItems = () => within(screen.getByRole("dialog")).getAllByRole("button").map((button) => button.textContent);
+
+test.each([
+  ["감천문화마을", ["위로 옮기기", "아래로 옮기기", "다른 날로 옮기기"]],
+  ["부산역", ["아래로 옮기기", "다른 날로 옮기기"]],
+  ["흰여울문화마을", ["위로 옮기기", "다른 날로 옮기기"]],
+  ["전포카페거리", ["다른 날로 옮기기"]],
+])("누를 수 없는 것은 메뉴에 없다: %s", async (name, expected) => {
+  render(<Screen />);
+  await openMenu(name);
+  expect(menuItems()).toEqual(expected);
+});
+
+test("날짜를 정하지 않은 회의실에서는 다른 날로 옮길 수 없다", async () => {
+  render(<Screen dates={[]} items={[item(1, null, 0), item(2, null, 1)]} />);
+  await openMenu("부산역");
+  expect(menuItems()).toEqual(["아래로 옮기기"]);
+});
+
+test("위아래로 옮기면 저장을 기다리지 않고 바뀌고, 어느 항목 앞인지를 보낸다", async () => {
+  render(<Screen />);
+  await openMenu("흰여울문화마을");
+  accept({ id: 3, version: 2, skippedFields: [] });
+  await press("위로 옮기기");
+  expect(names("1일차")).toEqual(["1부산역", "2흰여울문화마을", "3감천문화마을"]);
+  expect(screen.getByRole("button", { name: "흰여울문화마을 메뉴" })).toHaveFocus();
+  await waitFor(() => expect(onChanged).toHaveBeenCalledOnce());
+  expect(calls()).toEqual(["PUT /api/rooms/7/plan-items/3/position"]);
+  expect(sentBody()).toEqual({ dayNumber: 1, beforeItemId: 2 });
+
+  accept({ id: 3, version: 3, skippedFields: [] });
+  await openMenu("흰여울문화마을");
+  await press("아래로 옮기기");
+  expect(names("1일차")).toEqual(["1부산역", "2감천문화마을", "3흰여울문화마을"]);
+  await waitFor(() => expect(sentBody()).toEqual({ dayNumber: 1, beforeItemId: null }));
+  expect(screen.getByRole("status")).toBeEmptyDOMElement(); // 위아래로 옮길 때는 알리지 않는다
+});
+
+test("다른 날로 옮기면 그날의 맨 끝에 놓고 알린다. 지금 있는 날은 고를 수 없다", async () => {
+  render(<Screen />);
+  await openMenu("감천문화마을");
+  await press("다른 날로 옮기기");
+  const dialog = screen.getByRole("dialog", { name: "어느 날로 옮길까요?" });
+  expect(within(dialog).getAllByRole("radio").map((radio) => radio.closest("label")?.textContent)).toEqual([
+    "2일차1월 23일 토1곳", "3일차1월 24일 일0곳", "날짜 미정나중에 정하기0곳",
+  ]);
+  accept({ id: 2, version: 2, skippedFields: [] });
+  await press("2일차로 옮기기");
+  expect(names("1일차")).toEqual(["1부산역", "2흰여울문화마을"]);
+  expect(names("2일차")).toEqual(["1전포카페거리", "2감천문화마을"]);
+  expect(screen.getByRole("button", { name: "감천문화마을 메뉴" })).toHaveFocus();
+  expect(await screen.findByText("감천문화마을 · 2일차로 옮겼어요")).toBeInTheDocument();
+  expect(sentBody()).toEqual({ dayNumber: 2, beforeItemId: null });
+});
+
+test("날짜 미정으로 옮기면 숨어 있던 칸이 보인다", async () => {
+  render(<Screen />);
+  expect(screen.queryByRole("region", { name: "날짜 미정" })).not.toBeInTheDocument();
+  await openMenu("전포카페거리");
+  await press("다른 날로 옮기기");
+  await userEvent.click(screen.getByRole("radio", { name: /날짜 미정/ }));
+  accept({ id: 4, version: 2, skippedFields: [] });
+  await press("날짜 미정으로 옮기기");
+  expect(names("날짜 미정")).toEqual(["1전포카페거리"]);
+  expect(await screen.findByText("전포카페거리 · 날짜 미정으로 옮겼어요")).toBeInTheDocument();
+});
+
+test("저장하지 못하면 전 자리로 돌아가고, 다시 하기를 누르면 다시 옮긴다", async () => {
+  render(<Screen />);
+  await openMenu("부산역");
+  refuse(500, "INTERNAL_ERROR");
+  await press("아래로 옮기기");
+  expect(await screen.findByText("저장하지 못해서 순서를 제자리로 돌렸어요")).toBeInTheDocument();
+  expect(names("1일차")).toEqual(["1부산역", "2감천문화마을", "3흰여울문화마을"]);
+  expect(onChanged).toHaveBeenCalledOnce();
+  accept({ id: 1, version: 2, skippedFields: [] });
+  await press("다시 하기");
+  expect(names("1일차")).toEqual(["1감천문화마을", "2부산역", "3흰여울문화마을"]);
+  expect(screen.queryByText(/저장하지 못해서/)).not.toBeInTheDocument();
+  await waitFor(() => expect(sentBody()).toEqual({ dayNumber: 1, beforeItemId: 3 }));
+});
+
+test("저장한 것은 새 회의실 상태가 올 때까지만 겹쳐 그린다", async () => {
+  const { rerender } = render(<Screen />);
+  await openMenu("부산역");
+  accept({ id: 1, version: 5, skippedFields: [] });
+  await press("아래로 옮기기");
+  await waitFor(() => expect(onChanged).toHaveBeenCalled());
+  rerender(<Screen version={4} />); // 내가 옮기기 전의 상태가 늦게 왔다
+  expect(names("1일차")).toEqual(["1감천문화마을", "2부산역", "3흰여울문화마을"]);
+  rerender(<Screen version={6} />); // 그 뒤에 다른 일행이 되돌려 놓았다
+  expect(names("1일차")).toEqual(["1부산역", "2감천문화마을", "3흰여울문화마을"]);
+});
+
+test("빨리 여러 번 옮겨도 앞의 저장이 끝난 뒤에 다음 것을 보낸다", async () => {
+  render(<Screen />);
+  const { promise, resolve } = Promise.withResolvers<Response>();
+  server.mockReturnValueOnce(promise);
+  accept({ id: 1, version: 3, skippedFields: [] });
+  await openMenu("부산역");
+  await press("아래로 옮기기");
+  await openMenu("부산역");
+  await press("아래로 옮기기");
+  expect(names("1일차")).toEqual(["1감천문화마을", "2흰여울문화마을", "3부산역"]);
+  expect(calls()).toHaveLength(1);
+  await act(async () => resolve(Response.json({ success: true, data: { id: 1, version: 2, skippedFields: [] }, error: null })));
+  await waitFor(() => expect(calls()).toHaveLength(2));
+  expect(sentBody()).toEqual({ dayNumber: 1, beforeItemId: null });
+});
+
+test("고르는 사이 다른 일행이 지우면 창이 닫힌다", async () => {
+  const { rerender } = render(<Screen />);
+  await openMenu("부산역");
+  await press("다른 날로 옮기기");
+  rerender(<Screen version={2} items={first.slice(1)} />);
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+});
+
+test("보기만 하는 사람은 옮길 수 없다", () => {
+  render(<Screen editable={false} />);
+  expect(names("1일차")).toHaveLength(3);
+  expect(screen.queryByRole("button", { name: /메뉴/ })).not.toBeInTheDocument();
+});
