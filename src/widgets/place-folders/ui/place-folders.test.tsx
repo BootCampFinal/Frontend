@@ -306,3 +306,12 @@ test("보이는 결과를 지도에 넘기고, 화면을 닫으면 비운다", a
   unmount();
   expect(onFound).toHaveBeenLastCalledWith([]);
 });
+
+test("결과가 없으면 지도에 아무것도 넘기지 않는다", async () => {
+  const { unmount } = openSearch();
+  accept({ items: [], hasNext: false });
+  await type("없는곳");
+  await screen.findAllByText("검색 결과가 없습니다");
+  unmount();
+  expect(onFound).not.toHaveBeenCalled();
+});
