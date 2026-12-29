@@ -77,6 +77,7 @@ test("담지 못하면 빠지고, 다시 하기를 누르면 같은 자리에 �
   expect(await screen.findByText("날짜에 담지 못했어요")).toBeInTheDocument();
   expect(names("1일차")).toEqual(["1일출봉", "2식당"]);
   accept({ id: 44, version: 2 });
+  await new Promise((done) => setTimeout(done, 50)); // dnd-kit은 놓은 뒤 50ms 동안 클릭을 막는다
   fireEvent.click(screen.getByRole("button", { name: "다시 하기" }));
   expect(names("1일차")).toEqual(["1쇠소깍", "2일출봉", "3식당"]);
   await waitFor(() => expect(sentBody()).toEqual({ placeId: 3, dayNumber: 1, beforeItemId: 41 }));
