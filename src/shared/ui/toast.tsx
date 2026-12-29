@@ -3,15 +3,15 @@
 import Image from "next/image";
 import { useEffect } from "react";
 
-/** `onRetry`가 있으면 실패를 알리는 것이고 「다시 하기」 버튼이 붙는다. `icon`은 성공을 알릴 때 글 앞에 붙는 그림이다. */
-export type ToastContent = { text: string; icon?: "minus-white"; onRetry?: () => void };
+/** `onRetry`가 있으면 실패를 알리는 것이고 「다시 하기」 버튼이 붙는다. `icon`은 성공을 알릴 때 글 앞에 붙는 그림이다. `stays`면 저절로 사라지지 않는다. */
+export type ToastContent = { text: string; icon?: "minus-white"; stays?: boolean; onRetry?: () => void };
 
 type Props = { toast?: ToastContent; onToast: (toast?: ToastContent) => void };
 
 /** 화면 아래에 잠깐 떴다가 사라지는 알림. 한 번에 하나만 보인다. */
 export function Toast({ toast, onToast }: Props) {
   useEffect(() => {
-    if (!toast) return;
+    if (!toast || toast.stays) return;
     const timer = setTimeout(() => onToast(undefined), toast.onRetry ? 10_000 : 3_000);
     return () => clearTimeout(timer);
   }, [toast, onToast]);
@@ -34,7 +34,7 @@ export function Toast({ toast, onToast }: Props) {
       )}
       {toast && !toast.onRetry && (
         <div
-          className={`flex min-w-0 items-center gap-3 bg-navy py-3.5 text-white shadow-dialog ${toast.icon ? "min-h-[52px] rounded-[14px] px-[18px]" : "rounded-xl px-5"}`}
+          className={`flex min-w-0 items-center gap-3 bg-navy py-3.5 text-white shadow-dialog ${toast.icon ? "min-h-[52px] rounded-[14px] px-[18px]" : toast.stays ? "min-h-[52px] rounded-[14px] px-5" : "rounded-xl px-5"}`}
         >
           {toast.icon && <Image src={`/images/icons/${toast.icon}.svg`} alt="" width={18} height={18} />}
           <p className="min-w-0 text-label font-bold break-words break-keep">{toast.text}</p>

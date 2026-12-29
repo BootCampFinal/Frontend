@@ -140,7 +140,7 @@ test("날짜에 담으면 배지와 일정 카드, 알림이 보인다", async (
   await userEvent.click(screen.getByRole("button", { name: "2일차에 담기" }));
   expect(await within(screen.getByRole("region", { name: "2일차" })).findByRole("listitem")).toHaveTextContent("협재해수욕장");
   expect(within(screen.getByRole("region", { name: "후보지" })).getByRole("listitem")).toHaveTextContent("협재해수욕장2일차");
-  expect(screen.getByRole("status")).toHaveTextContent("협재해수욕장 · 2일차에 담았어요");
+  expect(screen.getByText("협재해수욕장 · 2일차에 담았어요")).toBeInTheDocument();
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 });
 

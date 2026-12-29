@@ -10,6 +10,8 @@ import { DayPlan } from "@/widgets/day-plan";
 import { PlaceList, PlaceSearch } from "@/widgets/place-folders";
 import { RoomMap } from "@/widgets/room-map";
 import { CreatedDialog, InviteDialog, OnlineMembers } from "@/widgets/room-members";
+import { useDropPlace } from "../model/use-drop-place";
+import { CardDrag } from "./card-drag";
 
 type View = "map" | "plan" | "places";
 
@@ -33,6 +35,8 @@ export function OpenRoom({ state, justCreated, onReload }: Props) {
   const [toast, setToast] = useState<ToastContent>();
   const [saveStatus, setSaveStatus] = useState<SaveStatus>("idle");
   const dates = tripDates(room);
+  const { items, saving, drop } = useDropPlace({ state, onToast: setToast, onChanged: onReload });
+  const shownStatus = saving && saveStatus !== "failed" ? "saving" : saveStatus;
   // 다른 사람이 기간을 줄여 고른 날이 없어지면 마지막 날을 고른다
   const day = Math.min(picked ?? firstDay(dates), dates.length);
 
@@ -107,9 +111,9 @@ export function OpenRoom({ state, justCreated, onReload }: Props) {
         {editable && (
           // 좁은 화면에서는 자리가 모자라 저장됐을 때는 숨긴다
           <div
-            className={`ml-2 flex h-[30px] shrink-0 items-center rounded-lg px-2.5 lg:ml-0 ${saveStatus === "failed" ? "bg-danger-soft" : "bg-tile"} ${saveStatus === "saving" || saveStatus === "failed" ? "" : "max-lg:hidden"}`}
+            className={`ml-2 flex h-[30px] shrink-0 items-center rounded-lg px-2.5 lg:ml-0 ${shownStatus === "failed" ? "bg-danger-soft" : "bg-tile"} ${shownStatus === "saving" || shownStatus === "failed" ? "" : "max-lg:hidden"}`}
           >
-            <SaveSign status={saveStatus === "idle" ? "saved" : saveStatus} textClass="max-sm:sr-only" />
+            <SaveSign status={shownStatus === "idle" ? "saved" : shownStatus} textClass="max-sm:sr-only" />
           </div>
         )}
         {!editable && (
@@ -147,94 +151,93 @@ export function OpenRoom({ state, justCreated, onReload }: Props) {
       </div>
 
       <main className="flex min-h-0 flex-1">
-        <section
-          aria-labelledby="places-title"
-          className={`w-full shrink-0 border-line lg:w-[300px] lg:border-r ${panel("places")}`}
-        >
-          {searching ? (
-            <PlaceSearch
+        <CardDrag places={places} tags={tags} planItems={planItems} onDropPlace={drop}>
+          <section
+            aria-labelledby="places-title"
+            className={`w-full shrink-0 border-line lg:w-[300px] lg:border-r ${panel("places")}`}
+          >
+            {searching ? (
+              <PlaceSearch
+                roomId={room.id}
+                folders={folders}
+                places={places}
+                onBack={() => setSearch("closed")}
+                onPin={startPin}
+                onFound={setFound}
+                onChanged={onReload}
+              />
+            ) : (
+              <PlaceList
+                roomId={room.id}
+                folders={folders}
+                tags={tags}
+                places={shownPlaces}
+                filtered={shownPlaces.length < places.length}
+                note={filterText(wanted.day, tags.find(({ id }) => id === wanted.tagId)?.name)}
+                aim={inPlan ? undefined : aim}
+                dates={dates}
+                planItems={planItems}
+                editable={editable}
+                backFromSearch={search === "closed"}
+                onSearch={() => setSearch("open")}
+                pinning={pinning}
+                onPin={startPin}
+                pinButton={pinButton}
+                onToast={setToast}
+                onChanged={onReload}
+              />
+            )}
+          </section>
+
+          <section
+            aria-labelledby="plan-title"
+            className={`relative w-full shrink-0 lg:w-[372px] ${panel("plan")}`}
+          >
+            <DayPlan
               roomId={room.id}
-              folders={folders}
+              version={state.version}
+              dates={dates}
+              items={items}
               places={places}
-              onBack={() => setSearch("closed")}
-              onPin={startPin}
-              onFound={setFound}
+              tags={tags}
+              day={day}
+              filter={wanted}
+              aim={aim}
+              editable={editable}
+              onPickDay={setPicked}
+              onToast={setToast}
+              onSaveStatus={setSaveStatus}
               onChanged={onReload}
             />
-          ) : (
-            <PlaceList
+          </section>
+
+          <section aria-label="지도" className={`min-w-0 flex-1 ${panel("map")}`}>
+            <RoomMap
               roomId={room.id}
-              folders={folders}
               tags={tags}
-              places={shownPlaces}
-              filtered={shownPlaces.length < places.length}
-              note={filterText(wanted.day, tags.find(({ id }) => id === wanted.tagId)?.name)}
-              aim={inPlan ? undefined : aim}
-              dates={dates}
+              places={places}
               planItems={planItems}
+              dates={dates}
+              day={day}
+              found={found}
+              filter={wanted}
+              chosen={aim?.placeId}
               editable={editable}
-              backFromSearch={search === "closed"}
-              onSearch={() => setSearch("open")}
-              pinning={pinning}
-              onPin={startPin}
-              pinButton={pinButton}
+              onFilter={filterBy}
+              onChoose={(placeId) => setAim(placeId === undefined ? undefined : { placeId })}
+              onShowInList={showInList}
+              pinning={pinning && editable}
+              onPinned={(name) => {
+                stopPin();
+                setWanted(SHOW_ALL); // 그사이 고른 조건 때문에 방금 넣은 곳이 숨지 않게 한다
+                setToast({ text: `${name} · 후보지에 넣었어요` });
+              }}
+              onStopPin={stopPin}
               onToast={setToast}
               onChanged={onReload}
             />
-          )}
-        </section>
-
-        <section
-          aria-labelledby="plan-title"
-          className={`w-full shrink-0 overflow-y-auto px-4 pt-[18px] pb-10 lg:w-[372px] ${panel("plan")}`}
-        >
-          <h2 id="plan-title" className="mb-3.5 flex min-h-[34px] items-center text-panel font-bold max-lg:sr-only">
-            일정
-          </h2>
-          <DayPlan
-            roomId={room.id}
-            version={state.version}
-            dates={dates}
-            items={planItems}
-            places={places}
-            tags={tags}
-            day={day}
-            filter={wanted}
-            aim={aim}
-            editable={editable}
-            onPickDay={setPicked}
-            onToast={setToast}
-            onSaveStatus={setSaveStatus}
-            onChanged={onReload}
-          />
-        </section>
-
-        <section aria-label="지도" className={`min-w-0 flex-1 ${panel("map")}`}>
-          <RoomMap
-            roomId={room.id}
-            tags={tags}
-            places={places}
-            planItems={planItems}
-            dates={dates}
-            day={day}
-            found={found}
-            filter={wanted}
-            chosen={aim?.placeId}
-            editable={editable}
-            onFilter={filterBy}
-            onChoose={(placeId) => setAim(placeId === undefined ? undefined : { placeId })}
-            onShowInList={showInList}
-            pinning={pinning && editable}
-            onPinned={(name) => {
-              stopPin();
-              setWanted(SHOW_ALL); // 그사이 고른 조건 때문에 방금 넣은 곳이 숨지 않게 한다
-              setToast({ text: `${name} · 후보지에 넣었어요` });
-            }}
-            onStopPin={stopPin}
-            onToast={setToast}
-            onChanged={onReload}
-          />
-        </section>
+          </section>
+        </CardDrag>
       </main>
 
       <Toast toast={toast} onToast={setToast} />

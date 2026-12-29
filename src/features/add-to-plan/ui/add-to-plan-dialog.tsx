@@ -30,7 +30,7 @@ export function AddToPlanDialog({ roomId, place, dates, items, onClose, onAdded,
         step === "failed" ? { title: "날짜에 담지 못했어요", detail: "고른 날은 그대로 있어요. 다시 눌러 주세요." } : undefined
       }
       onPick={async (dayNumber) => {
-        if (await add(place.id, { dayNumber, beforeItemId: null })) onAdded(dayNumber);
+        if ((await add(place.id, { dayNumber, beforeItemId: null })) !== undefined) onAdded(dayNumber);
       }}
       onClose={onClose}
     />
