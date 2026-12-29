@@ -6,7 +6,13 @@ import { useLayoutEffect, useRef, useState, type PointerEvent } from "react";
 const WIDTH = 212;
 const EDGE = 8; // 화면 가장자리와 띄우는 거리
 
-export type MenuItem = { label: string; icon: string; onPick: () => void };
+export type MenuItem = {
+  label: string;
+  icon: string;
+  /** 지우거나 빼는 것은 빨간 글자로 보인다. */
+  danger?: boolean;
+  onPick: () => void;
+};
 
 type Props = {
   /** 화면 읽기 프로그램이 읽을 이름. 「태종대 메뉴」 */
@@ -76,7 +82,7 @@ function Menu({ label, items, place, onClose }: MenuProps) {
       className="fixed m-0 max-h-none max-w-none rounded-[14px] border border-line bg-white p-1.5 text-ink shadow-menu backdrop:bg-transparent"
       style={{ ...place, width: WIDTH }}
     >
-      {items.map(({ label, icon, onPick }) => (
+      {items.map(({ label, icon, danger, onPick }) => (
         <button
           key={label}
           type="button"
@@ -84,7 +90,7 @@ function Menu({ label, items, place, onClose }: MenuProps) {
             onClose();
             onPick();
           }}
-          className="flex h-11 w-full cursor-pointer items-center gap-[11px] rounded-[9px] px-3 text-label font-bold hover:bg-navy-soft focus-visible:bg-navy-soft focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-navy"
+          className={`flex h-11 w-full cursor-pointer items-center gap-[11px] rounded-[9px] px-3 text-label font-bold hover:bg-navy-soft focus-visible:bg-navy-soft focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-navy ${danger ? "text-danger" : ""}`}
         >
           <Image src={`/images/icons/${icon}.svg`} alt="" width={18} height={18} />
           {label}
