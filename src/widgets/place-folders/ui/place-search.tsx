@@ -82,7 +82,7 @@ export function PlaceSearch({ roomId, folders, places, onBack, onPin, onFound, o
               roomId={roomId}
               folderId={folder.id}
               place={place}
-              added={place.alreadyAdded || added.has(place.publicPlaceId)}
+              inRoom={added.has(place.publicPlaceId)}
               onChanged={onChanged}
             />
           ))}

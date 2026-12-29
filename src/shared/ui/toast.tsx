@@ -4,7 +4,7 @@ import Image from "next/image";
 import { useEffect } from "react";
 
 /** `onRetry`가 있으면 실패를 알리는 것이고 「다시 하기」 버튼이 붙는다. `icon`은 성공을 알릴 때 글 앞에 붙는 그림이다. `stays`면 저절로 사라지지 않는다. */
-export type ToastContent = { text: string; icon?: "minus-white"; stays?: boolean; onRetry?: () => void };
+export type ToastContent = { text: string; icon?: "minus-white" | "trash-white"; stays?: boolean; onRetry?: () => void };
 
 type Props = { toast?: ToastContent; onToast: (toast?: ToastContent) => void };
 

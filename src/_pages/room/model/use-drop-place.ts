@@ -15,7 +15,7 @@ type Options = { state: RoomState; onToast: (toast?: ToastContent) => void; onCh
  * `items`에서 담는 중인 것은 번호가 0보다 작다.
  */
 export function useDropPlace({ state, onToast, onChanged }: Options) {
-  const { room, version, planItems } = state;
+  const { room, version, places, planItems } = state;
   const { add } = useAddToPlan(room.id, onChanged);
   const [added, setAdded] = useState<Added[]>([]);
   const [inOrder] = useState(createQueue); // 빨리 여러 개를 놓아도 놓은 차례대로 담는다
@@ -32,7 +32,8 @@ export function useDropPlace({ state, onToast, onChanged }: Options) {
     onToast({ text: "날짜에 담지 못했어요", onRetry: () => drop(placeId, spot) });
   }
 
-  const items = added.filter(isWaiting).reduce<PlanItem[]>((now, { id, placeId, spot }) => {
+  const isHere = ({ placeId }: Added) => places.some(({ id }) => id === placeId); // 담는 사이 후보지를 지웠을 수 있다
+  const items = added.filter((each) => isWaiting(each) && isHere(each)).reduce<PlanItem[]>((now, { id, placeId, spot }) => {
     const item = { id, placeId, dayNumber: spot.dayNumber, position: 0, startTime: null, memo: null, createdByNickname: "" };
     return moveItem([...now, item], id, spot);
   }, planItems);
