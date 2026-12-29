@@ -1,6 +1,6 @@
-import Image from "next/image";
 import type { ReactNode } from "react";
 import { RoomDraft } from "@/features/create-room";
+import { TopMenu } from "@/widgets/top-menu";
 import { AccountMenu } from "./account-menu";
 import { MyRooms } from "./my-rooms";
 
@@ -8,10 +8,9 @@ import { MyRooms } from "./my-rooms";
 export function RoomsPage({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-dvh flex-col bg-page">
-      <header className="flex h-14 items-center justify-between border-b border-line bg-white px-5 sm:h-[77px] sm:pr-[46px] sm:pl-[44px]">
-        <Image src="/images/logo.svg" alt="미정" width={91} height={34} />
+      <TopMenu>
         <AccountMenu />
-      </header>
+      </TopMenu>
       <main className="flex flex-1 flex-col">
         <MyRooms />
       </main>
