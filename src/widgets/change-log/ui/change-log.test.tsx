@@ -39,8 +39,8 @@ test("닉네임이 같아도 사람마다 얼굴 색이 다르고, 나간 사람
   render(<ChangeLog roomId={7} version={1} members={twins} onClose={vi.fn()} />);
   await screen.findAllByRole("listitem");
   const [second, first, gone] = screen.getAllByText("영");
-  expect(first).toHaveStyle({ backgroundColor: memberColor(0) });
-  expect(second).toHaveStyle({ backgroundColor: memberColor(1) });
+  expect(first).toHaveStyle(memberColor(0));
+  expect(second).toHaveStyle(memberColor(1));
   expect(gone).toHaveClass("bg-line");
 });
 

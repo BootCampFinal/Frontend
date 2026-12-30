@@ -3,8 +3,10 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
+import { useMemberColor } from "@/entities/room";
 import { Nickname, useMe, type Me } from "@/entities/user";
 import { LogoutDialog } from "@/features/logout";
+import { MemberColorPicker } from "@/features/pick-member-color";
 import { PrimaryButton } from "@/shared/ui";
 import { TopMenu } from "@/widgets/top-menu";
 
@@ -29,6 +31,7 @@ export function MyInfoPage() {
       <main className="mx-auto flex w-full max-w-[720px] flex-col gap-4 px-5 pt-5 pb-16 sm:pt-9">
         <h1 className="text-notice font-bold text-ink-strong sm:text-screen">내 정보</h1>
         <div className={`${card} flex min-h-[102px] items-center gap-[15px] px-[22px] py-5 max-sm:flex-wrap`}>{profile}</div>
+        <MemberColorPicker />
         <Link href="/rooms" className={`${card} ${row}`}>
           <Image src="/images/icons/people.svg" alt="" width={19} height={19} />
           <span className="flex-1">내 회의실</span>
@@ -49,9 +52,10 @@ export function MyInfoPage() {
 const circle = "flex size-[60px] shrink-0 items-center justify-center rounded-full border-[3.75px] border-white";
 
 function Profile({ me }: { me: Me }) {
+  const colorOf = useMemberColor();
   return (
     <>
-      <span aria-hidden="true" className={`${circle} bg-[#ffd9d3] text-[24.4px] font-bold text-navy`}>
+      <span aria-hidden="true" style={colorOf(0)} className={`${circle} text-[24.4px] font-bold text-navy`}>
         {Array.from(me.nickname)[0]}
       </span>
       <div className="flex min-w-0 flex-1 flex-col gap-px">
