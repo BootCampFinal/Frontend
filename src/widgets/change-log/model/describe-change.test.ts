@@ -4,7 +4,7 @@ import { describeChange } from "./describe-change";
 
 const say = (changed: Partial<Change>) => {
   const { did, detail } = describeChange({
-    id: 1, nickname: "영희", action: "UPDATE", targetType: "PLAN_ITEM", targetId: 1, targetName: "태종대",
+    id: 1, memberId: 1, nickname: "영희", action: "UPDATE", targetType: "PLAN_ITEM", targetId: 1, targetName: "태종대",
     field: null, oldValue: null, newValue: null, changedAt: "2027-01-04T03:00:00Z", ...changed,
   });
   return `${did} | ${detail}`;

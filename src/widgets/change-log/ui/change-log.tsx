@@ -56,8 +56,7 @@ export function ChangeLog({ roomId, version, members, onClose }: Props) {
                   key={change.id}
                   change={change}
                   when={when}
-                  // 한계: 서버가 일행 번호를 주지 않아 닉네임으로 찾는다. 닉네임이 같은 일행은 색도 같다
-                  index={members.findIndex(({ nickname }) => nickname === change.nickname)}
+                  index={members.findIndex(({ id }) => id === change.memberId)}
                 />
               ))}
             </ul>
