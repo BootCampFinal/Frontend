@@ -356,6 +356,22 @@ export interface paths {
         patch: operations["changeNickname"];
         trace?: never;
     };
+    "/oauth2/authorization/{provider}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["unavailable"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/rooms/{roomId}/state": {
         parameters: {
             query?: never;
@@ -869,6 +885,8 @@ export interface components {
         ChangeView: {
             /** Format: int64 */
             id: number;
+            /** Format: int64 */
+            memberId: number;
             nickname: string;
             action: string;
             targetType: string;
@@ -1629,6 +1647,24 @@ export interface operations {
                 content: {
                     "*/*": components["schemas"]["ApiResponseUserView"];
                 };
+            };
+        };
+    };
+    unavailable: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

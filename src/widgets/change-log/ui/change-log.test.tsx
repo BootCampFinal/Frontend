@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
+import { memberColor } from "@/entities/room";
 import { accept, calls, refuse, server } from "@/shared/lib/fake-server";
 import type { Change } from "../api/fetch-changes";
 import { ChangeLog } from "./change-log";
@@ -11,7 +12,7 @@ beforeEach(() => {
 });
 
 const change = (id: number, changed: Partial<Change> = {}): Change => ({
-  id, nickname: "영희", action: "CREATE", targetType: "PLACE", targetId: id, targetName: `장소 ${id}`,
+  id, memberId: 1, nickname: "영희", action: "CREATE", targetType: "PLACE", targetId: id, targetName: `장소 ${id}`,
   field: null, oldValue: null, newValue: null, changedAt: new Date().toISOString(), ...changed,
 });
 /** `from`부터 `to`까지, 최근 것부터 */
@@ -30,6 +31,17 @@ test("바꾼 사람과 때, 전 값과 새 값이 보인다", async () => {
   expect(row).toHaveTextContent("방금 전");
   expect(screen.getByRole("region", { name: "오늘" })).toContainElement(row);
   expect(screen.queryByRole("button", { name: "더 보기" })).not.toBeInTheDocument();
+});
+
+test("닉네임이 같아도 사람마다 얼굴 색이 다르고, 나간 사람은 회색이다", async () => {
+  accept({ items: [change(3, { memberId: 2 }), change(2), change(1, { memberId: 9 })], hasNext: false });
+  const twins = [...members, { id: 2, nickname: "영희", role: "EDITOR", status: "ACTIVE" }];
+  render(<ChangeLog roomId={7} version={1} members={twins} onClose={vi.fn()} />);
+  await screen.findAllByRole("listitem");
+  const [second, first, gone] = screen.getAllByText("영");
+  expect(first).toHaveStyle({ backgroundColor: memberColor(0) });
+  expect(second).toHaveStyle({ backgroundColor: memberColor(1) });
+  expect(gone).toHaveClass("bg-line");
 });
 
 test("50개가 넘으면 마지막 기록 앞의 것을 더 본다", async () => {
