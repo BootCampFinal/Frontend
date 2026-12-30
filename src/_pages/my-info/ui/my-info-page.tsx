@@ -5,23 +5,26 @@ import Link from "next/link";
 import { useState } from "react";
 import { useMemberColor } from "@/entities/room";
 import { Nickname, useMe, type Me } from "@/entities/user";
+import { NicknameDialog } from "@/features/change-nickname";
 import { LogoutDialog } from "@/features/logout";
 import { MemberColorPicker } from "@/features/pick-member-color";
-import { PrimaryButton } from "@/shared/ui";
+import { PrimaryButton, Toast, type ToastContent } from "@/shared/ui";
 import { TopMenu } from "@/widgets/top-menu";
 
 const card = "w-full rounded-[18px] border border-line bg-white";
 const row =
   "flex h-[62px] cursor-pointer items-center gap-3 px-[22px] text-left text-body font-bold transition-colors hover:bg-tile focus-visible:outline-2 focus-visible:outline-navy";
 
-/** 내 정보. 어떤 계정으로 로그인했는지 보고 로그아웃한다 (F-AUTH-03). */
+/** 내 정보. 어떤 계정으로 로그인했는지 보고, 닉네임을 바꾸고, 로그아웃한다 (F-AUTH-03). */
 export function MyInfoPage() {
-  const { me, failed, retry } = useMe();
+  const { me, setMe, failed, retry } = useMe();
+  const [renaming, setRenaming] = useState(false);
+  const [toast, setToast] = useState<ToastContent>();
   const [leaving, setLeaving] = useState(false);
 
   let profile = <Loading />;
   if (failed) profile = <LoadFailed onRetry={retry} />;
-  else if (me) profile = <Profile me={me} />;
+  else if (me) profile = <Profile me={me} onRename={() => setRenaming(true)} />;
 
   return (
     <div className="flex min-h-dvh flex-col bg-page">
@@ -30,7 +33,7 @@ export function MyInfoPage() {
       </TopMenu>
       <main className="mx-auto flex w-full max-w-[720px] flex-col gap-4 px-5 pt-5 pb-16 sm:pt-9">
         <h1 className="text-notice font-bold text-ink-strong sm:text-screen">내 정보</h1>
-        <div className={`${card} flex min-h-[102px] items-center gap-[15px] px-[22px] py-5 max-sm:flex-wrap`}>{profile}</div>
+        <div className={`${card} flex min-h-[102px] items-center gap-[15px] px-[22px] py-5 max-sm:flex-wrap max-sm:px-4`}>{profile}</div>
         <MemberColorPicker />
         <Link href="/rooms" className={`${card} ${row}`}>
           <Image src="/images/icons/people.svg" alt="" width={19} height={19} />
@@ -44,18 +47,30 @@ export function MyInfoPage() {
       </main>
       {/* 인터넷이 끊긴 뒤에는 받을 수 없으므로 실패를 알릴 그림을 미리 받아 둔다 */}
       <Image src="/images/icons/warning.svg" alt="" width={18} height={18} loading="eager" className="hidden" />
+      {me && renaming && (
+        <NicknameDialog
+          nickname={me.nickname}
+          onClose={() => setRenaming(false)}
+          onChanged={(changed, notice) => {
+            setMe(changed);
+            setRenaming(false);
+            setToast(notice);
+          }}
+        />
+      )}
+      <Toast toast={toast} onToast={setToast} />
       {leaving && <LogoutDialog onStay={() => setLeaving(false)} />}
     </div>
   );
 }
 
-const circle = "flex size-[60px] shrink-0 items-center justify-center rounded-full border-[3.75px] border-white";
+const circle = "flex size-[60px] shrink-0 max-sm:size-[52px] items-center justify-center rounded-full border-[3.75px] border-white";
 
-function Profile({ me }: { me: Me }) {
+function Profile({ me, onRename }: { me: Me; onRename: () => void }) {
   const colorOf = useMemberColor();
   return (
     <>
-      <span aria-hidden="true" style={colorOf(0)} className={`${circle} text-[24.4px] font-bold text-navy`}>
+      <span aria-hidden="true" style={colorOf(0)} className={`${circle} text-[24.4px] font-bold text-navy max-sm:text-[21.1px]`}>
         {Array.from(me.nickname)[0]}
       </span>
       <div className="flex min-w-0 flex-1 flex-col gap-px">
@@ -67,6 +82,9 @@ function Profile({ me }: { me: Me }) {
           </p>
         )}
       </div>
+      <PrimaryButton tone="soft" onClick={onRename} className="h-11">
+        닉네임 바꾸기
+      </PrimaryButton>
     </>
   );
 }

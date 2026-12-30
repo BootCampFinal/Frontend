@@ -4,7 +4,6 @@ import Image from "next/image";
 import { useState } from "react";
 import { useMe } from "@/entities/user";
 import { NicknameDialog } from "@/features/change-nickname";
-import { withDirection } from "@/shared/lib";
 import { Toast, type ToastContent } from "@/shared/ui";
 
 /** 위쪽 메뉴의 내 닉네임. 누르면 바꿀 수 있다. 불러오지 못한 것은 내 정보 화면에서 알린다. */
@@ -29,10 +28,10 @@ export function MyNickname() {
         <NicknameDialog
           nickname={me.nickname}
           onClose={() => setEditing(false)}
-          onChanged={(changed) => {
+          onChanged={(changed, notice) => {
             setMe(changed);
             setEditing(false);
-            setToast({ icon: "pencil-white", text: `닉네임을 ${withDirection(`‘${changed.nickname}’`)} 바꿨어요` });
+            setToast(notice);
           }}
         />
       )}
