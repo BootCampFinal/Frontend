@@ -29,7 +29,7 @@ export function useRequestEdit({ roomId, editable, mine, owner, onToast }: Optio
     setSent(false);
     // 편집자가 됐다가 뷰어로 돌아오면 예전에 거절된 요청이 다시 온다
     const waited = sent || lastAnswer === `${mine?.id}:PENDING`;
-    if (waited && mine?.status === "REJECTED") onToast({ icon: "info-white", text: "편집 권한 요청이 거절됐어요", action: { label: "다시 요청", onClick: send } });
+    if (waited && mine?.status === "REJECTED") onToast({ icon: "info-white", text: "편집 권한 요청이 거절됐어요", action: { label: "다시 요청", onClick: send, wideOnly: true } });
   }
 
   if (editable !== couldEdit) {
@@ -57,6 +57,7 @@ export function useRequestEdit({ roomId, editable, mine, owner, onToast }: Optio
   }
 
   const waiting = sent || mine?.status === "PENDING";
+  const rejected = !waiting && mine?.status === "REJECTED";
 
-  return { waiting, sending, send };
+  return { waiting, rejected, sending, send };
 }

@@ -295,7 +295,7 @@ export function OpenRoom({ state, justCreated, onReload }: Props) {
       </div>
       {!editable && (
         <div className="shrink-0 border-t border-line bg-white px-4 pt-3.5 pb-11 lg:hidden">
-          <RequestEditButton asking={asking} className="h-[54px] w-full" />
+          <RequestEditButton asking={asking} again="편집 권한 다시 요청" className="h-[54px] w-full" />
         </div>
       )}
       {dialog === "created" && <CreatedDialog room={room} onClose={closeCreated} />}

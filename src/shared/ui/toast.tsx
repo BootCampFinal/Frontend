@@ -8,14 +8,14 @@ type Icon = "check-white" | "info-white" | "minus-white" | "trash-white" | "warn
 
 /**
  * `onRetry`가 있으면 실패를 알리는 것이고 「다시 하기」 버튼이 붙는다. `icon`은 글 앞에 붙는 그림이다.
- * `action`은 글 뒤에 붙는 버튼이다. `stays`면 저절로 사라지지 않는다. `undoId`는 지운 것을 되돌릴 때 쓰는 번호다.
+ * `action`은 글 뒤에 붙는 버튼이고, `wideOnly`면 넓은 화면에만 보인다. `stays`면 저절로 사라지지 않는다. `undoId`는 지운 것을 되돌릴 때 쓰는 번호다.
  */
 export type ToastContent = {
   text: string;
   icon?: Icon;
   stays?: boolean;
   onRetry?: () => void;
-  action?: { label: string; onClick: () => void };
+  action?: { label: string; onClick: () => void; wideOnly?: boolean };
   undoId?: number;
 };
 
@@ -64,7 +64,13 @@ export function Toast({ toast, onToast, undos = [], onUndo, onUndoEnd }: Props) 
         )}
         {toast?.onRetry && <ActionToast icon="warning-white" text={toast.text} action="다시 하기" onAction={toast.onRetry} />}
         {toast?.action && (
-          <ActionToast icon={toast.icon} text={toast.text} action={toast.action.label} onAction={toast.action.onClick} />
+          <ActionToast
+            icon={toast.icon}
+            text={toast.text}
+            action={toast.action.label}
+            onAction={toast.action.onClick}
+            wideOnly={toast.action.wideOnly}
+          />
         )}
         {toast && !toast.onRetry && !toast.action && (
           <div
@@ -112,18 +118,20 @@ function UndoToast({ undo, onUndo, onEnd, onLeave }: UndoProps) {
   );
 }
 
-type ActionProps = { icon?: Icon; text: string; action: string; onAction: () => void };
+type ActionProps = { icon?: Icon; text: string; action: string; onAction: () => void; wideOnly?: boolean };
 
-function ActionToast({ icon, text, action, onAction }: ActionProps) {
+function ActionToast({ icon, text, action, onAction, wideOnly }: ActionProps) {
   return (
-    <div className="pointer-events-auto flex min-h-[52px] min-w-0 items-center gap-3 rounded-[14px] bg-navy py-2 pr-2 pl-[18px] shadow-dialog">
+    <div
+      className={`pointer-events-auto flex min-h-[52px] min-w-0 items-center gap-3 rounded-[14px] bg-navy py-2 pr-2 pl-[18px] shadow-dialog ${wideOnly ? "max-lg:pr-[18px]" : ""}`}
+    >
       {icon && <Image src={`/images/icons/${icon}.svg`} alt="" width={18} height={18} />}
       <p className="min-w-0 flex-1 text-label font-bold break-words break-keep text-white">{text}</p>
       <button
         type="button"
         // 두 번 누르면 두 번째는 그 자리로 내려온 다른 알림에 닿을 수 있다
         onClick={(event) => event.detail < 2 && onAction()}
-        className="h-9 shrink-0 cursor-pointer rounded-[10px] bg-white px-3.5 text-label font-bold text-navy hover:bg-navy-soft focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-navy max-sm:h-11"
+        className={`h-9 shrink-0 cursor-pointer rounded-[10px] bg-white px-3.5 text-label font-bold text-navy hover:bg-navy-soft focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-navy max-sm:h-11 ${wideOnly ? "max-lg:hidden" : ""}`}
       >
         {action}
       </button>
