@@ -1,7 +1,7 @@
 import Image from "next/image";
 import { useEffect, useState, type ComponentProps } from "react";
 import type { Tag } from "@/entities/place";
-import { PinForm } from "@/features/add-place";
+import { PinForm } from "@/features/manage-place";
 import type { Point } from "../model/map-focus";
 import type { OpenMap } from "../model/open-map";
 import { MapFilters } from "./map-filters";

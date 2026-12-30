@@ -20,9 +20,7 @@ import {
   type PlanItem,
   type Spot,
 } from "@/entities/plan-item";
-import { EditPlanItemDialog } from "@/features/edit-plan-item";
-import { useMovePlanItem } from "@/features/move-plan-item";
-import { useRemovePlanItem } from "@/features/remove-plan-item";
+import { EditPlanItemDialog, useMovePlanItem, useRemovePlanItem } from "@/features/manage-plan-item";
 import { createQueue, dayColor, dayText, withObject, type SaveStatus } from "@/shared/lib";
 import { PrimaryButton, type ToastContent } from "@/shared/ui";
 import { aimOf, type Aim } from "../model/aim-at-plan";

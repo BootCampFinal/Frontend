@@ -1,6 +1,6 @@
 import Image from "next/image";
 import { useState } from "react";
-import { useAddPlace } from "@/features/add-place";
+import { useAddPlace } from "@/features/manage-place";
 import type { FoundPlace } from "@/features/search-place";
 import { WarningBox } from "@/shared/ui";
 
