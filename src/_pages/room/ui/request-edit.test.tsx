@@ -113,3 +113,14 @@ test("거절된 뒤 새로 열면 버튼에만 보이고 알림은 다시 띄우
   expect(buttons("거절됐어요 · 다시 요청")).toHaveLength(2);
   expect(screen.queryByText("편집 권한 요청이 거절됐어요")).not.toBeInTheDocument();
 });
+
+test("거절된 적이 있는 사람을 편집자로 바꿨다가 뷰어로 돌리면 거절됐다고 알리지 않는다", async () => {
+  await open(mine("REJECTED"));
+  accept(state({ version: 2, members: people("EDITOR") }));
+  act(() => socket().send(2, [1, 3]));
+  expect(await screen.findByText("이제 함께 고칠 수 있어요")).toBeInTheDocument();
+  accept(state({ version: 3, ...mine("REJECTED") }));
+  act(() => socket().send(3, [1, 3]));
+  await waitFor(() => expect(buttons("거절됐어요 · 다시 요청")).toHaveLength(2));
+  expect(screen.queryByText("편집 권한 요청이 거절됐어요")).not.toBeInTheDocument();
+});

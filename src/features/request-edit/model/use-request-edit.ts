@@ -15,7 +15,7 @@ type Options = {
  * 뷰어가 방장에게 편집 권한을 요청한다 (F-MEMBER-02). 고칠 수 있게 되면 알린다.
  *
  * 기다리는 중인지, 거절됐는지는 `mine`(API-11의 `myEditRequest`)으로 안다. 그래서 새로 고쳐도 같다.
- * `sent`는 요청을 보낸 뒤 그 값이 오기 전까지만 쓴다. 거절 알림은 열어 둔 화면에서 거절로 바뀔 때만 띄운다.
+ * `sent`는 요청을 보낸 뒤 그 값이 오기 전까지만 쓴다. 거절 알림은 열어 둔 화면에서 기다리던 요청이 거절될 때만 띄운다.
  */
 export function useRequestEdit({ roomId, editable, mine, owner, onToast }: Options) {
   const [sent, setSent] = useState(false);
@@ -27,7 +27,9 @@ export function useRequestEdit({ roomId, editable, mine, owner, onToast }: Optio
   if (answer !== lastAnswer) {
     setLastAnswer(answer);
     setSent(false);
-    if (mine?.status === "REJECTED") onToast({ text: "편집 권한 요청이 거절됐어요" });
+    // 편집자가 됐다가 뷰어로 돌아오면 예전에 거절된 요청이 다시 온다
+    const waited = sent || lastAnswer === `${mine?.id}:PENDING`;
+    if (waited && mine?.status === "REJECTED") onToast({ text: "편집 권한 요청이 거절됐어요" });
   }
 
   if (editable !== couldEdit) {
