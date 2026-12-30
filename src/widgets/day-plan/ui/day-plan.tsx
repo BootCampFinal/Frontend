@@ -67,9 +67,10 @@ export function DayPlan(props: Props) {
   const [drag, setDrag] = useState<{ card: DragCard; aim?: Aim }>(); // 마우스나 손가락으로 끌고 있는 카드
   const [lift, setLift] = useState<{ itemId: number; from: Day; spot?: Spot }>(); // 키보드로 옮기고 있는 항목. from은 들 때의 날
   const [inOrder] = useState(createQueue); // 옮기고 빼는 것을 누른 차례대로 저장한다
-  const removed = useRef(new Set<number>());
   const { items: moved, moving, move } = useMovePlanItem({ roomId, items: props.items, version, inOrder, onChanged });
   const { items, removing, remove } = useRemovePlanItem({ roomId, items: moved, version, inOrder, onChanged });
+  const latest = useRef(items); // 저장이 끝났을 때 화면에 남아 있는 항목을 알려고 둔다
+  useLayoutEffect(() => void (latest.current = items), [items]);
 
   const saveStatus = editStatus !== "saving" && editStatus !== "failed" && (moving || removing) ? "saving" : editStatus;
   useEffect(() => onSaveStatus(saveStatus), [onSaveStatus, saveStatus]);
@@ -95,7 +96,8 @@ export function DayPlan(props: Props) {
     onToast(undefined);
     const result = await move(itemId, spot);
     if (result === "saved" && done) onToast({ text: done });
-    if (result === "failed" && !removed.current.has(itemId)) {
+    // 그사이 항목을 빼거나 후보지를 지웠으면 다시 할 수 없으므로 알리지 않는다
+    if (result === "failed" && latest.current.some(({ id }) => id === itemId)) {
       onToast({ text: "저장하지 못해서 순서를 제자리로 돌렸어요", onRetry: () => save(itemId, spot, done) });
     }
   }
@@ -144,7 +146,6 @@ export function DayPlan(props: Props) {
     const index = day.findIndex((each) => each.id === id);
     const next = day[index + 1] ?? day[index - 1];
     const section = list.current?.querySelector(`[data-item="${id}"]`)?.closest("section");
-    removed.current.add(id);
     let done: Promise<boolean>;
     flushSync(() => {
       setEditing(undefined);
@@ -158,7 +159,6 @@ export function DayPlan(props: Props) {
 
     // 한계: 「되돌리기」 버튼은 27번 이슈에서 넣는다
     if (await done!) return onToast({ icon: "minus-white", text: `${withObject(name)} ${dayName(dayNumber)}에서 뺐어요. 후보지에는 남아 있어요` });
-    removed.current.delete(id);
     onToast({ text: "일정에서 빼지 못했어요", onRetry: () => takeOut(item) });
   }
 

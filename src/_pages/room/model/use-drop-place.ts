@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { moveItem, type PlanItem, type Spot } from "@/entities/plan-item";
 import type { RoomState } from "@/entities/room";
 import { useAddToPlan } from "@/features/add-to-plan";
@@ -20,6 +20,8 @@ export function useDropPlace({ state, onToast, onChanged }: Options) {
   const [added, setAdded] = useState<Added[]>([]);
   const [inOrder] = useState(createQueue); // 빨리 여러 개를 놓아도 놓은 차례대로 담는다
   const lastId = useRef(0);
+  const latest = useRef(places); // 저장이 끝났을 때 남아 있는 후보지를 알려고 둔다
+  useLayoutEffect(() => void (latest.current = places), [places]);
   const isWaiting = ({ savedAt }: Added) => savedAt === undefined || savedAt > version;
 
   async function drop(placeId: number, spot: Spot) {
@@ -29,6 +31,7 @@ export function useDropPlace({ state, onToast, onChanged }: Options) {
     const savedAt = await inOrder(() => add(placeId, spot));
     if (savedAt !== undefined) return setAdded((list) => list.map((each) => (each.id === id ? { ...each, savedAt } : each)));
     setAdded((list) => list.filter((each) => each.id !== id));
+    if (!latest.current.some((place) => place.id === placeId)) return; // 그사이 후보지를 지웠으면 다시 할 수 없다
     onToast({ text: "날짜에 담지 못했어요", onRetry: () => drop(placeId, spot) });
   }
 
