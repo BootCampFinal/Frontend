@@ -2,11 +2,9 @@
 
 import { useState } from "react";
 import type { RoomState } from "@/entities/room";
-import { LinkRolePicker } from "@/features/change-link-role";
-import { useChangeRole, type RoleChange } from "@/features/change-role";
 import { LeaveRoomDialog } from "@/features/leave-room";
-import { RemoveMemberDialog } from "@/features/remove-member";
-import { useRenewInvite } from "@/features/renew-invite";
+import { LinkRolePicker, useRenewInvite } from "@/features/manage-invite";
+import { RemoveMemberDialog, useChangeRole, type RoleChange } from "@/features/manage-member";
 import { Dialog, DialogHeader, WarningBox } from "@/shared/ui";
 import { isOnline } from "../model/is-online";
 import { useInvite } from "../model/use-invite";
