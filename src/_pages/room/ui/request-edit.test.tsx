@@ -83,6 +83,11 @@ test("방장에게는 요청 버튼이 없고, 온 요청의 수가 초대하기
 });
 
 const mine = (status: string, id = 5) => ({ myEditRequest: { id, status } });
+/** 거절된 뒤 위쪽 버튼은 처음 글자로 돌아오고, 좁은 화면의 아래쪽 버튼은 다시 요청이라고 보인다. */
+function seesRejected() {
+  expect(buttons("편집 권한 요청")).toHaveLength(1);
+  expect(buttons("편집 권한 다시 요청")).toHaveLength(1);
+}
 
 test("새로 고쳐도 기다리는 중이면 기다린다고 보인다", async () => {
   await open(mine("PENDING"));
@@ -95,10 +100,10 @@ test("열어 둔 화면에서 거절되면 알리고, 다시 요청하면 기다
   accept(state({ version: 2, ...mine("REJECTED") }));
   act(() => socket().send(2, [1, 3]));
   expect(await screen.findByText("편집 권한 요청이 거절됐어요")).toBeInTheDocument();
-  expect(buttons("거절됐어요 · 다시 요청")).toHaveLength(2);
+  seesRejected();
 
   accept({ id: 6, version: 3 });
-  await userEvent.click(buttons("거절됐어요 · 다시 요청")[0]);
+  await userEvent.click(buttons("다시 요청")[0]);
   expect(calls().at(-1)).toBe("POST /api/rooms/7/edit-requests");
   expect(buttons("답을 기다리는 중")).toHaveLength(2);
 
@@ -108,9 +113,9 @@ test("열어 둔 화면에서 거절되면 알리고, 다시 요청하면 기다
   expect(buttons("답을 기다리는 중")).toHaveLength(2);
 });
 
-test("거절된 뒤 새로 열면 버튼에만 보이고 알림은 다시 띄우지 않는다", async () => {
+test("거절된 뒤 새로 열면 다시 요청할 수 있고 알림은 다시 띄우지 않는다", async () => {
   await open(mine("REJECTED"));
-  expect(buttons("거절됐어요 · 다시 요청")).toHaveLength(2);
+  seesRejected();
   expect(screen.queryByText("편집 권한 요청이 거절됐어요")).not.toBeInTheDocument();
 });
 
@@ -121,6 +126,6 @@ test("거절된 적이 있는 사람을 편집자로 바꿨다가 뷰어로 돌�
   expect(await screen.findByText("이제 함께 고칠 수 있어요")).toBeInTheDocument();
   accept(state({ version: 3, ...mine("REJECTED") }));
   act(() => socket().send(3, [1, 3]));
-  await waitFor(() => expect(buttons("거절됐어요 · 다시 요청")).toHaveLength(2));
+  await waitFor(seesRejected);
   expect(screen.queryByText("편집 권한 요청이 거절됐어요")).not.toBeInTheDocument();
 });
