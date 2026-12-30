@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { RoomState } from "@/entities/room";
-import type { RoleChange } from "@/features/change-role";
+import type { RoleChange } from "@/features/manage-member";
 
 type Change = RoleChange & { savedAt: number; gone?: boolean };
 

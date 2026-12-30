@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { useState } from "react";
 import type { LinkRole, RoomState } from "@/entities/room";
-import { RoleChoices, useChangeRole, type RoleChange } from "@/features/change-role";
+import { RoleChoices, useChangeRole, type RoleChange } from "@/features/manage-member";
 import { Dialog, DialogHeader, PrimaryButton, WarningBox } from "@/shared/ui";
 
 type Props = {
