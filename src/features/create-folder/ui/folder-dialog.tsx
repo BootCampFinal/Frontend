@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { Folder } from "@/entities/place";
+import { ApiError } from "@/shared/api";
 import { textLength } from "@/shared/lib";
 import { Dialog, DialogHeader, PrimaryButton, TextField, WarningBox } from "@/shared/ui";
 import { createFolder, renameFolder } from "../api/save-folder";
@@ -39,9 +40,11 @@ export function FolderDialog({ roomId, folder, onClose, onSaved, onDelete }: Pro
     try {
       const { id } = folder ? await renameFolder(roomId, folder.id, wanted) : await createFolder(roomId, wanted);
       onSaved(id);
-    } catch {
+    } catch (error) {
       setSending(false);
-      setFailed(true);
+      if (!(error instanceof ApiError && error.code === "CONFLICT")) return setFailed(true);
+      setError("이미 있는 폴더예요. 다른 이름을 적어 주세요.");
+      input.current?.focus();
     }
   }
 
