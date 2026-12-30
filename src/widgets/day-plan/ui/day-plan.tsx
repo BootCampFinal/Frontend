@@ -147,7 +147,7 @@ export function DayPlan(props: Props) {
     const index = day.findIndex((each) => each.id === id);
     const next = day[index + 1] ?? day[index - 1];
     const section = list.current?.querySelector(`[data-item="${id}"]`)?.closest("section");
-    let done: Promise<boolean>;
+    let done: ReturnType<typeof remove>;
     flushSync(() => {
       setEditing(undefined);
       onToast(undefined);
@@ -158,8 +158,8 @@ export function DayPlan(props: Props) {
     // 태그로 골라 보다가 그날의 마지막을 빼면 날이 통째로 숨는다. 그때는 남은 것 가운데 첫 버튼으로 간다
     (beside || list.current?.querySelector<HTMLElement>("section button"))?.focus();
 
-    // 한계: 「되돌리기」 버튼은 27번 이슈에서 넣는다
-    if (await done!) return onToast({ icon: "minus-white", text: `${withObject(name)} ${dayName(dayNumber)}에서 뺐어요. 후보지에는 남아 있어요` });
+    const removed = await done!;
+    if (removed) return onToast({ icon: "minus-white", text: `${withObject(name)} ${dayName(dayNumber)}에서 뺐어요`, undoId: removed.undoId });
     onToast({ text: "일정에서 빼지 못했어요", onRetry: () => takeOut(item) });
   }
 

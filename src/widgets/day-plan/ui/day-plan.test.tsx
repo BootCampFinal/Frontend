@@ -237,7 +237,7 @@ test("일정에서 빼면 묻지 않고 바로 빠지고, 초점은 옆 카드�
   await press("일정에서 빼기");
   expect(names("1일차")).toEqual(["1부산역", "2흰여울문화마을"]);
   expect(screen.getByRole("button", { name: "흰여울문화마을 메뉴" })).toHaveFocus();
-  expect(await screen.findByText("감천문화마을을 1일차에서 뺐어요. 후보지에는 남아 있어요")).toBeInTheDocument();
+  expect(await screen.findByText("감천문화마을을 1일차에서 뺐어요")).toBeInTheDocument();
   expect(calls()).toEqual(["DELETE /api/rooms/7/plan-items/2"]);
   expect(onChanged).toHaveBeenCalledOnce();
   expect(screen.queryByRole("button", { name: "되돌리기" })).not.toBeInTheDocument();
@@ -250,7 +250,7 @@ test("날짜 미정 칸의 마지막 하나를 빼면 칸이 숨는다", async (
   await userEvent.click(within(screen.getByRole("region", { name: "날짜 미정" })).getByRole("button", { name: /메뉴/ }));
   await press("일정에서 빼기");
   expect(screen.queryByRole("region", { name: "날짜 미정" })).not.toBeInTheDocument();
-  expect(await screen.findByText("전포카페거리를 날짜 미정에서 뺐어요. 후보지에는 남아 있어요")).toBeInTheDocument();
+  expect(await screen.findByText("전포카페거리를 날짜 미정에서 뺐어요")).toBeInTheDocument();
 });
 
 test("빼지 못하면 카드가 돌아오고 다시 할 수 있다", async () => {

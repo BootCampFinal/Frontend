@@ -8,8 +8,9 @@ import { PeriodDialog, RoomSettingsDialog } from "@/features/edit-room";
 import { useDeletePlace } from "@/features/manage-place";
 import { RequestEditButton, useRequestEdit } from "@/features/request-edit";
 import type { FoundPlace } from "@/features/search-place";
+import { useUndo } from "@/features/undo";
 import { firstDay, tripDates, tripText, type SaveStatus } from "@/shared/lib";
-import { PrimaryButton, SaveSign, Toast, type ToastContent } from "@/shared/ui";
+import { PrimaryButton, SaveSign, Toast } from "@/shared/ui";
 import { DayPlan } from "@/widgets/day-plan";
 import { PlaceList, PlaceSearch } from "@/widgets/place-folders";
 import { RoomMap } from "@/widgets/room-map";
@@ -36,17 +37,18 @@ export function OpenRoom({ state, justCreated, onReload }: Props) {
   const [aim, setAim] = useState<{ placeId: number }>(); // 누른 핀. 다시 누르면 새 값이라 목록이 다시 따라간다
   const [pinning, setPinning] = useState(false); // 지도에 직접 핀을 찍는 중
   const pinButton = useRef<HTMLButtonElement>(null);
-  const [toast, setToast] = useState<ToastContent>();
+  const { notices, undoing } = useUndo({ roomId: room.id, onChanged: onReload });
+  const { onToast } = notices;
   const [saveStatus, setSaveStatus] = useState<SaveStatus>("idle");
   const [roomStatus, setRoomStatus] = useState<SaveStatus>("idle"); // 이름과 설명
-  const asking = useRequestEdit({ roomId: room.id, editable, owner: owner?.nickname, onToast: setToast });
+  const asking = useRequestEdit({ roomId: room.id, editable, owner: owner?.nickname, onToast });
   const dates = tripDates(room);
-  const { state: kept, deleting: deletingFolder, remove: removeFolder } = useDeleteFolder({ state, onToast: setToast, onChanged: onReload });
-  const { places, planItems, deleting, remove } = useDeletePlace({ state: kept, onToast: setToast, onChanged: onReload });
-  const { items, saving, drop } = useDropPlace({ state: { ...state, places, planItems }, onToast: setToast, onChanged: onReload });
+  const { state: kept, deleting: deletingFolder, remove: removeFolder } = useDeleteFolder({ state, onToast, onChanged: onReload });
+  const { places, planItems, deleting, remove } = useDeletePlace({ state: kept, onToast, onChanged: onReload });
+  const { items, saving, drop } = useDropPlace({ state: { ...state, places, planItems }, onToast, onChanged: onReload });
   const statuses = [saveStatus, roomStatus];
   let shownStatus: "saving" | "saved" | "failed" = "saved";
-  if (saving || deleting || deletingFolder || statuses.includes("saving")) shownStatus = "saving";
+  if (saving || deleting || deletingFolder || undoing || statuses.includes("saving")) shownStatus = "saving";
   if (statuses.includes("failed")) shownStatus = "failed";
   // 다른 사람이 기간을 줄여 고른 날이 없어지면 마지막 날을 고른다
   const day = Math.min(picked ?? firstDay(dates), dates.length);
@@ -229,7 +231,7 @@ export function OpenRoom({ state, justCreated, onReload }: Props) {
                 pinButton={pinButton}
                 onDelete={remove}
                 onDeleteFolder={removeFolder}
-                onToast={setToast}
+                onToast={onToast}
                 onChanged={onReload}
               />
             )}
@@ -252,7 +254,7 @@ export function OpenRoom({ state, justCreated, onReload }: Props) {
               editable={editable}
               onPickDay={setPicked}
               onEditDates={() => setDialog("period")}
-              onToast={setToast}
+              onToast={onToast}
               onSaveStatus={setSaveStatus}
               onChanged={onReload}
             />
@@ -277,10 +279,10 @@ export function OpenRoom({ state, justCreated, onReload }: Props) {
               onPinned={(name) => {
                 stopPin();
                 setWanted(SHOW_ALL); // 그사이 고른 조건 때문에 방금 넣은 곳이 숨지 않게 한다
-                setToast({ text: `${name} · 후보지에 넣었어요` });
+                onToast({ text: `${name} · 후보지에 넣었어요` });
               }}
               onStopPin={stopPin}
-              onToast={setToast}
+              onToast={onToast}
               onChanged={onReload}
             />
           </section>
@@ -289,7 +291,7 @@ export function OpenRoom({ state, justCreated, onReload }: Props) {
 
       {/* 좁은 화면에서는 알림이 아래의 요청 칸을 가리지 않게 그 위로 올린다. translate를 쓰면 안의 fixed가 이 자리를 기준으로 놓인다 */}
       <div className={editable ? "" : "max-lg:translate-y-5"}>
-        <Toast toast={toast} onToast={setToast} />
+        <Toast {...notices} />
       </div>
       {!editable && (
         <div className="shrink-0 border-t border-line bg-white px-4 pt-3.5 pb-11 lg:hidden">
@@ -304,7 +306,7 @@ export function OpenRoom({ state, justCreated, onReload }: Props) {
           version={state.version}
           room={room}
           onStatus={setRoomStatus}
-          onToast={setToast}
+          onToast={onToast}
           onChanged={onReload}
           onPeriod={() => setDialog("settings-period")}
           onClose={closeDialog}
@@ -316,7 +318,7 @@ export function OpenRoom({ state, justCreated, onReload }: Props) {
           roomId={room.id}
           saved={room}
           items={items}
-          onToast={setToast}
+          onToast={onToast}
           onChanged={onReload}
           onSaved={closeDialog}
           onClose={() => setDialog(dialog === "settings-period" ? "settings" : "none")}

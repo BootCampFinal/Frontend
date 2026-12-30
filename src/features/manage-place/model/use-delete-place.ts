@@ -28,8 +28,11 @@ export function useDeletePlace({ state, onToast, onChanged }: Options) {
     const saved = (savedAt: number) => setDeletions((list) => list.map((each) => (each.placeId === placeId ? { ...each, savedAt } : each)));
     onToast(undefined);
     setDeletions((list) => [...list.filter(isWaiting), { placeId }]);
+    let undoId: number | undefined; // 다른 사람이 먼저 지운 것은 되돌릴 수 없어 없다
     try {
-      saved((await deletePlace(room.id, placeId)).version);
+      const removed = await deletePlace(room.id, placeId);
+      saved(removed.version);
+      undoId = removed.undoId;
     } catch (error) {
       if (error instanceof ApiError && error.code === "NOT_FOUND") saved(version + 1); // 그사이 다른 사람이 먼저 지웠다
       else {
@@ -40,9 +43,9 @@ export function useDeletePlace({ state, onToast, onChanged }: Options) {
       }
     }
     onChanged();
-    if (failures.current > before) return; // 그사이 다른 것을 지우지 못했으면 그 알림과 「다시 하기」를 덮지 않는다
-    // 한계: 「되돌리기」 버튼은 27번 이슈에서 넣는다
-    onToast({ icon: "trash-white", text: `${withObject(place.name)} 지웠어요` });
+    // 그사이 다른 것을 지우지 못했으면 그 알림과 「다시 하기」를 덮지 않는다. 「되돌리기」가 붙는 알림은 따로 쌓여 덮지 않는다
+    if (undoId === undefined && failures.current > before) return;
+    onToast({ icon: "trash-white", text: `${withObject(place.name)} 지웠어요`, undoId });
   }
 
   const hidden = new Set(deletions.filter(isWaiting).map(({ placeId }) => placeId));
