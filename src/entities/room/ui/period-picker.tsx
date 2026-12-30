@@ -1,13 +1,21 @@
+"use client";
+
 import Image from "next/image";
 import { useState } from "react";
-import { countDays, isoDate, monthDays, spokenDate, stayText, today, type Period } from "@/shared/lib";
+import { countDays, dayText, isoDate, monthDays, spokenDate, stayText, today, tripText, type Period } from "@/shared/lib";
 import { WarningBox, type Warning } from "@/shared/ui";
 import { isTooLong } from "../model/check-room";
 
-type Props = { period: Period; warning?: Warning; onChange: (period: Period) => void };
+type Props = {
+  period: Period;
+  warning?: Warning;
+  onChange: (period: Period) => void;
+  /** 이미 정한 기간을 바꿀 때 켠다. 고른 날짜를 칸에 보이고 「아직 못 정했어요」는 달력 아래에 둔다. */
+  boxed?: boolean;
+};
 
 /** 가는 날과 돌아오는 날을 달력에서 차례로 고른다. */
-export function PeriodPicker({ period, warning, onChange }: Props) {
+export function PeriodPicker({ period, warning, onChange, boxed }: Props) {
   const { startDate, endDate } = period;
   const [shown, setShown] = useState(() => (startDate ?? today()).slice(0, 7));
   const [movedEarlier, setMovedEarlier] = useState(false);
@@ -28,24 +36,44 @@ export function PeriodPicker({ period, warning, onChange }: Props) {
   else if (movedEarlier) status = "가는 날을 앞당겼어요";
   else if (startDate) status = "돌아오는 날을 골라 주세요";
 
+  const clear = (
+    <button
+      type="button"
+      onClick={() => {
+        setMovedEarlier(false);
+        onChange({ startDate: null, endDate: null });
+      }}
+      className="shrink-0 cursor-pointer self-start rounded text-label font-bold text-navy hover:underline focus-visible:outline-2 focus-visible:outline-navy"
+    >
+      아직 못 정했어요
+    </button>
+  );
+
   return (
     // 날짜가 잘못되면 만들기를 눌렀을 때 이리로 초점이 온다
     <fieldset name="period" aria-labelledby="period-label" tabIndex={-1} className="flex min-w-0 flex-col gap-2 outline-none">
-      <div className="flex items-center justify-between gap-2 text-label font-bold">
-        <span id="period-label" aria-live="polite">
-          여행 날짜{status && ` · ${status}`}
-        </span>
-        <button
-          type="button"
-          onClick={() => {
-            setMovedEarlier(false);
-            onChange({ startDate: null, endDate: null });
-          }}
-          className="shrink-0 cursor-pointer rounded text-navy hover:underline focus-visible:outline-2 focus-visible:outline-navy"
+      {boxed ? (
+        // 좁은 화면에서는 자리가 모자라 읽어 주기만 한다
+        <p
+          id="period-label"
+          aria-live="polite"
+          className="mb-2 flex h-[50px] items-center gap-2 rounded-xl border-2 border-navy px-[15px] text-body max-sm:sr-only"
         >
-          아직 못 정했어요
-        </button>
-      </div>
+          <Image src="/images/icons/calendar.svg" alt="" width={18} height={18} />
+          <span className="sr-only">여행 날짜 </span>
+          <span className="min-w-0 flex-1 truncate">
+            {startDate && !endDate ? dayText(startDate) : tripText(period).split(" · ")[0]}
+          </span>
+          <span className="shrink-0 text-label font-bold text-navy">{status}</span>
+        </p>
+      ) : (
+        <div className="flex items-center justify-between gap-2 text-label font-bold">
+          <span id="period-label" aria-live="polite">
+            여행 날짜{status && ` · ${status}`}
+          </span>
+          {clear}
+        </div>
+      )}
 
       <div className="flex flex-col gap-1">
         <div className="flex h-9 items-center justify-between">
@@ -75,6 +103,7 @@ export function PeriodPicker({ period, warning, onChange }: Props) {
           ))}
         </div>
       </div>
+      {boxed && clear}
       {warning && <WarningBox {...warning} />}
     </fieldset>
   );

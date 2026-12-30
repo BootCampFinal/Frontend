@@ -4,6 +4,7 @@ import { useRef, useState, type ReactNode } from "react";
 import { filterText, isShown, SHOW_ALL, type PlanFilter } from "@/entities/plan-item";
 import { canEdit, type RoomState } from "@/entities/room";
 import { useDeletePlace } from "@/features/delete-place";
+import { PeriodDialog, RoomSettingsDialog } from "@/features/edit-room";
 import { RequestEditButton, useRequestEdit } from "@/features/request-edit";
 import type { FoundPlace } from "@/features/search-place";
 import { firstDay, tripDates, tripText, type SaveStatus } from "@/shared/lib";
@@ -36,11 +37,15 @@ export function OpenRoom({ state, justCreated, onReload }: Props) {
   const pinButton = useRef<HTMLButtonElement>(null);
   const [toast, setToast] = useState<ToastContent>();
   const [saveStatus, setSaveStatus] = useState<SaveStatus>("idle");
+  const [roomStatus, setRoomStatus] = useState<SaveStatus>("idle"); // 이름과 설명
   const asking = useRequestEdit({ roomId: room.id, editable, owner: owner?.nickname, onToast: setToast });
   const dates = tripDates(room);
   const { places, planItems, deleting, remove } = useDeletePlace({ state, onToast: setToast, onChanged: onReload });
   const { items, saving, drop } = useDropPlace({ state: { ...state, places, planItems }, onToast: setToast, onChanged: onReload });
-  const shownStatus = (saving || deleting) && saveStatus !== "failed" ? "saving" : saveStatus;
+  const statuses = [saveStatus, roomStatus];
+  let shownStatus: "saving" | "saved" | "failed" = "saved";
+  if (saving || deleting || statuses.includes("saving")) shownStatus = "saving";
+  if (statuses.includes("failed")) shownStatus = "failed";
   // 다른 사람이 기간을 줄여 고른 날이 없어지면 마지막 날을 고른다
   const day = Math.min(picked ?? firstDay(dates), dates.length);
 
@@ -84,6 +89,8 @@ export function OpenRoom({ state, justCreated, onReload }: Props) {
     onReload(); // 그사이 들어온 일행이 있을 수 있다
   }
 
+  const closeDialog = () => setDialog("none");
+
   function closeCreated() {
     setDialog("none");
     window.history.replaceState(null, "", `/rooms/${room.id}`); // 새로 고쳐도 다시 뜨지 않게 한다
@@ -97,7 +104,7 @@ export function OpenRoom({ state, justCreated, onReload }: Props) {
   return (
     <div className="flex h-dvh flex-col bg-white">
       <header
-        className={`flex h-[60px] shrink-0 items-center pr-4 pl-1.5 lg:h-[77px] lg:gap-[18px] lg:border-b lg:border-line lg:pr-6 lg:pl-8 ${top}`}
+        className={`flex h-[60px] shrink-0 items-center pl-1.5 ${editable ? "pr-3" : "pr-4"} lg:h-[77px] lg:gap-[18px] lg:border-b lg:border-line lg:pr-6 lg:pl-8 ${top}`}
       >
         <Link
           href="/rooms"
@@ -109,15 +116,27 @@ export function OpenRoom({ state, justCreated, onReload }: Props) {
         </Link>
         <div className="h-8 w-px shrink-0 bg-line max-lg:hidden" />
         <div className="min-w-0 max-lg:flex-1">
-          <h1 className="truncate text-card font-bold lg:text-panel">{room.name}</h1>
+          <div className="flex items-center gap-1">
+            <h1 className="truncate text-card font-bold lg:text-panel">{room.name}</h1>
+            {editable && (
+              <button
+                type="button"
+                aria-label="회의실 이름 고치기"
+                onClick={() => setDialog("settings")}
+                className="flex size-[29px] shrink-0 cursor-pointer items-center justify-center rounded-lg hover:bg-tile focus-visible:outline-2 focus-visible:outline-navy max-lg:hidden"
+              >
+                <Image src="/images/icons/pencil.svg" alt="" width={15} height={15} />
+              </button>
+            )}
+          </div>
           <p className="truncate text-tag text-ink-soft lg:text-caption">{tripText(room)}</p>
         </div>
         {editable && (
           // 좁은 화면에서는 자리가 모자라 저장됐을 때는 숨긴다
           <div
-            className={`ml-2 flex h-[30px] shrink-0 items-center rounded-lg px-2.5 lg:ml-0 ${shownStatus === "failed" ? "bg-danger-soft" : "bg-tile"} ${shownStatus === "saving" || shownStatus === "failed" ? "" : "max-lg:hidden"}`}
+            className={`ml-2 flex h-[30px] shrink-0 items-center rounded-lg px-2.5 lg:ml-0 ${shownStatus === "failed" ? "bg-danger-soft" : "bg-tile"} ${shownStatus === "saved" ? "max-lg:hidden" : ""}`}
           >
-            <SaveSign status={shownStatus === "idle" ? "saved" : shownStatus} textClass="max-sm:sr-only" />
+            <SaveSign status={shownStatus} textClass="max-sm:sr-only" />
           </div>
         )}
         {!editable && (
@@ -146,6 +165,17 @@ export function OpenRoom({ state, justCreated, onReload }: Props) {
             </span>
           )}
         </PrimaryButton>
+        {editable && (
+          <button
+            type="button"
+            aria-label="회의실 설정"
+            onClick={() => setDialog("settings")}
+            className="flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-[11px] transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy lg:-ml-2 lg:bg-navy lg:hover:brightness-125"
+          >
+            <Image src="/images/icons/dots.svg" alt="" width={20} height={20} className="lg:hidden" />
+            <Image src="/images/icons/settings-white.svg" alt="" width={19} height={19} className="max-lg:hidden" />
+          </button>
+        )}
       </header>
 
       <div className={`border-b border-line px-4 pt-1 pb-2 lg:hidden ${top}`}>
@@ -218,6 +248,7 @@ export function OpenRoom({ state, justCreated, onReload }: Props) {
               aim={aim}
               editable={editable}
               onPickDay={setPicked}
+              onEditDates={() => setDialog("period")}
               onToast={setToast}
               onSaveStatus={setSaveStatus}
               onChanged={onReload}
@@ -263,6 +294,31 @@ export function OpenRoom({ state, justCreated, onReload }: Props) {
         </div>
       )}
       {dialog === "created" && <CreatedDialog room={room} onClose={closeCreated} />}
+      {/* 보기만 하게 됐어도 저장하지 못한 글이 있으면 창을 닫지 않는다 */}
+      {dialog === "settings" && (editable || roomStatus === "saving" || roomStatus === "failed") && (
+        <RoomSettingsDialog
+          key="settings"
+          version={state.version}
+          room={room}
+          onStatus={setRoomStatus}
+          onToast={setToast}
+          onChanged={onReload}
+          onPeriod={() => setDialog("settings-period")}
+          onClose={closeDialog}
+        />
+      )}
+      {(dialog === "period" || dialog === "settings-period") && editable && (
+        <PeriodDialog
+          key="period"
+          roomId={room.id}
+          saved={room}
+          items={items}
+          onToast={setToast}
+          onChanged={onReload}
+          onSaved={closeDialog}
+          onClose={() => setDialog(dialog === "settings-period" ? "settings" : "none")}
+        />
+      )}
       {dialog === "invite" && (
         <InviteDialog
           roomId={room.id}
@@ -270,7 +326,7 @@ export function OpenRoom({ state, justCreated, onReload }: Props) {
           members={members}
           editRequests={editRequests}
           myMemberId={myMemberId}
-          onClose={() => setDialog("none")}
+          onClose={closeDialog}
           onlineMemberIds={state.onlineMemberIds}
           onChanged={onReload}
         />

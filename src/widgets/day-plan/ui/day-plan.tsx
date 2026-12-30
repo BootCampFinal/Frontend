@@ -1,6 +1,7 @@
 "use client";
 
 import { useDndMonitor } from "@dnd-kit/core";
+import Image from "next/image";
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import type { Place, Tag } from "@/entities/place";
@@ -23,7 +24,7 @@ import { EditPlanItemDialog } from "@/features/edit-plan-item";
 import { useMovePlanItem } from "@/features/move-plan-item";
 import { useRemovePlanItem } from "@/features/remove-plan-item";
 import { createQueue, dayColor, dayText, withObject, type SaveStatus } from "@/shared/lib";
-import type { ToastContent } from "@/shared/ui";
+import { PrimaryButton, type ToastContent } from "@/shared/ui";
 import { aimOf, type Aim } from "../model/aim-at-plan";
 import { filterNote } from "../model/filter-note";
 import { DayItems } from "./day-items";
@@ -45,6 +46,8 @@ type Props = {
   aim?: { placeId: number };
   editable: boolean;
   onPickDay: (day: number) => void;
+  /** 여행 날짜를 정하거나 바꾸는 창을 연다. */
+  onEditDates?: () => void;
   onToast: (toast?: ToastContent) => void;
   /** 일정을 저장하는 것이 어떻게 됐는지. 렌더마다 바뀌지 않는 함수여야 한다. */
   onSaveStatus: (status: SaveStatus) => void;
@@ -58,7 +61,7 @@ type Props = {
  */
 export function DayPlan(props: Props) {
   const { roomId, version, dates, places, tags, day, filter = SHOW_ALL, aim, editable } = props;
-  const { onPickDay, onToast, onSaveStatus, onChanged } = props;
+  const { onPickDay, onEditDates, onToast, onSaveStatus, onChanged } = props;
   const list = useRef<HTMLDivElement>(null);
   const firstShown = useRef(day);
   const [leaving, setLeaving] = useState<number>(); // 다른 날로 옮기려고 고른 항목
@@ -237,13 +240,32 @@ export function DayPlan(props: Props) {
         {lifted && whereIs(lifted.id)}
       </p>
       <div ref={list} data-plan-column className="flex h-full flex-col gap-3.5 overflow-y-auto px-4 pt-[18px] pb-10">
-        <h2 id="plan-title" className="flex min-h-[34px] shrink-0 items-center text-panel font-bold max-lg:sr-only">
-          일정
-        </h2>
+        <div className="flex min-h-[34px] shrink-0 items-center justify-between max-lg:sr-only">
+          <h2 id="plan-title" className="text-panel font-bold">
+            일정
+          </h2>
+          {editable && onEditDates && (
+            <button
+              type="button"
+              aria-label={dates.length === 0 ? "여행 날짜 정하기" : "여행 날짜 바꾸기"}
+              onClick={onEditDates}
+              className="flex h-[34px] cursor-pointer items-center gap-[5px] rounded-[9px] px-2.5 text-label font-bold text-navy hover:bg-navy-soft focus-visible:outline-2 focus-visible:outline-navy max-lg:hidden"
+            >
+              <Image src="/images/icons/calendar-navy.svg" alt="" width={16} height={16} />
+              날짜
+            </button>
+          )}
+        </div>
         {dates.length === 0 && (
-          <p className="rounded-[13px] bg-navy-soft p-[15px] text-label font-bold text-navy">
-            여행 날짜를 정하면 날짜 칸이 생겨요
-          </p>
+          <div className="flex shrink-0 flex-col gap-2.5 rounded-[13px] bg-navy-soft p-[15px]">
+            <p className="text-label font-bold text-navy">여행 날짜를 정하면 날짜 칸이 생겨요</p>
+            {editable && onEditDates && (
+              <PrimaryButton onClick={onEditDates} className="h-11 w-full">
+                <Image src="/images/icons/calendar-white.svg" alt="" width={18} height={18} />
+                날짜 정하기
+              </PrimaryButton>
+            )}
+          </div>
         )}
         {((dates.length === 0 && !tag) || undecided.length > 0) && (
           <DaySection day={null} className="flex flex-col gap-1.5">

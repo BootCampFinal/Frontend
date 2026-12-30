@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, use, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
-import type { RoomValues } from "./check-room";
+import type { RoomValues } from "@/entities/room";
 
 export const emptyRoom: RoomValues = { name: "", description: "", startDate: null, endDate: null };
 const Draft = createContext<[RoomValues, Dispatch<SetStateAction<RoomValues>>] | null>(null);

@@ -1,13 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Ticket } from "@/entities/room";
+import { checkPeriod, checkRoom, isTooLong, PeriodPicker, Ticket, type RoomErrors, type RoomValues } from "@/entities/room";
 import { ApiError } from "@/shared/api";
 import { Dialog, DialogHeader, PrimaryButton, TextArea, TextField, WarningBox } from "@/shared/ui";
 import { createRoom } from "../api/create-room";
-import { checkPeriod, checkRoom, isTooLong, type RoomErrors, type RoomValues } from "../model/check-room";
 import { emptyRoom, useRoomDraft } from "../model/room-draft";
-import { PeriodPicker } from "./period-picker";
 
 type Props = { onClose: () => void; onCreated: (id: number) => void };
 
