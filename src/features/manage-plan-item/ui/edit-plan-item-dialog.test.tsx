@@ -245,6 +245,9 @@ test("고치던 것을 다른 사람이 빼면 알리고, 적던 메모를 복�
   await press("메모 복사하기");
   expect(await navigator.clipboard.readText()).toBe("편한 신발");
   expect(screen.getByRole("button", { name: "복사했어요" })).toBeInTheDocument();
+  // 되돌려도 적는 창으로 돌아가지 않는다. 멈춘 저장이 「저장됨」으로 보이면 적은 메모를 잃는다
+  rerender(dialog({ version: 3 }));
+  expect(screen.getByRole("dialog", { name: "다른 사람이 이 장소를 먼저 뺐어요" })).toBeInTheDocument();
 });
 
 test("이미 저장한 메모도 저장하지 못했다고 하지 않고 복사하게 한다", async () => {

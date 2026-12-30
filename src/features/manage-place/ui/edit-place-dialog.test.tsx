@@ -125,5 +125,8 @@ test("고치는 사이 지워지면 알리고, 적던 설명을 복사할 수 �
   expect(calls()).toEqual([]);
   await press("설명 복사하기");
   expect(await navigator.clipboard.readText()).toBe("겉옷 챙기기");
+  // 되돌려도 고치는 창으로 돌아가지 않는다. 멈춘 저장이 「저장됨」으로 보이면 적은 글을 잃는다
+  rerender(dialog({ version: 3 }));
+  expect(screen.getByRole("dialog")).toHaveAccessibleName("다른 사람이 이 장소를 먼저 지웠어요");
   expect(screen.getByRole("status")).toHaveTextContent("설명을 복사했어요.");
 });

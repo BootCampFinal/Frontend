@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { PlanItem } from "@/entities/plan-item";
 import { textLength, useAutoSave, useSafeClose, type SaveStatus } from "@/shared/lib";
 import { Dialog, DialogHeader, GoneDialog, LeaveDialog, PrimaryButton, SaveSign, TextArea, WarningBox } from "@/shared/ui";
@@ -46,6 +46,9 @@ export function EditPlanItemDialog({ roomId, version, item, name, when, gone, on
     },
   });
   const { asking, closing, close, stay, leave } = useSafeClose({ status, flush, stop, onClose });
+  // 한 번 빠지면 저장을 멈추므로, 되돌려져도 적는 창으로 돌아가지 않는다
+  const [lost, setLost] = useState(gone);
+  if (gone && !lost) setLost(true);
   const length = textLength(values.memo);
   const over = length - MEMO_MAX;
 
@@ -55,8 +58,8 @@ export function EditPlanItemDialog({ roomId, version, item, name, when, gone, on
   }, [status, onStatus]);
 
   useEffect(() => {
-    if (gone) stop();
-  }, [gone, stop]);
+    if (lost) stop();
+  }, [lost, stop]);
 
   // 그냥 두면 닫기 버튼에 초점이 간다
   useEffect(() => {
@@ -67,7 +70,7 @@ export function EditPlanItemDialog({ roomId, version, item, name, when, gone, on
     }
   }, [asking]);
 
-  if (gone) {
+  if (lost) {
     return (
       <GoneDialog
         title="다른 사람이 이 장소를 먼저 뺐어요"

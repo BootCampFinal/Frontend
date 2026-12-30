@@ -193,7 +193,8 @@ const places = [place(1, "협재해수욕장", 12), place(2, "새별오름", 11,
 
 function openList(changed: Partial<Parameters<typeof PlaceList>[0]> = {}) {
   const props = { roomId: 7, folders: [basic, sea], tags, places, allPlaces: places, dates: [], planItems: [], editable: true, backFromSearch: false, onSearch: vi.fn(), pinning: false, onPin, pinButton: null, onEdit, onMove, onDelete, onDeleteFolder, onToast, onChanged };
-  return render(<PlaceList {...props} {...changed} />);
+  const view = render(<PlaceList {...props} {...changed} />);
+  return { ...view, update: (next: typeof changed) => view.rerender(<PlaceList {...props} {...changed} {...next} />) };
 }
 const cards = () => screen.queryAllByRole("listitem").map((card) => card.textContent);
 
@@ -434,10 +435,20 @@ test("옮기다가 새 폴더를 만들면 그 폴더가 골라진 채 돌아온
   await userEvent.type(inDialog().getByRole("textbox", { name: "폴더 이름" }), "먹을 곳{Enter}");
   expect(await screen.findByRole("dialog", { name: "어느 폴더로 옮길까요?" })).toBeInTheDocument();
   expect(inDialog().getByRole("button", { name: "옮기기" })).toBeDisabled(); // 새 폴더가 들어오기 전에 다른 폴더로 옮기지 않는다
-  view.rerender(
-    <PlaceList roomId={7} folders={[basic, sea, food]} tags={tags} places={places} allPlaces={places} dates={[]} planItems={[]} editable backFromSearch={false} onSearch={vi.fn()} pinning={false} onPin={onPin} pinButton={null} onEdit={onEdit} onMove={onMove} onDelete={onDelete} onDeleteFolder={onDeleteFolder} onToast={onToast} onChanged={onChanged} />,
-  );
+  view.update({ folders: [basic, sea, food] });
   await userEvent.click(inDialog().getByRole("button", { name: "먹을 곳으로 옮기기" }));
   expect(onMove).toHaveBeenCalledExactlyOnceWith(places[1], food);
   expect(screen.getByRole("button", { name: "전체", pressed: true })).toBeInTheDocument();
+});
+
+test.each(["자세히", "다른 폴더로 옮기기", "날짜에 담기"])("%s 창을 연 사이 지워졌다가 되돌려져도 창이 저절로 다시 뜨지 않는다", async (what) => {
+  const view = openList({ dates });
+  await open(what === "자세히" ? "새별오름" : "새별오름 메뉴");
+  if (what !== "자세히") await userEvent.click(inDialog().getByRole("button", { name: what }));
+  expect(screen.getByRole("dialog")).toBeInTheDocument();
+  view.update({ places: [places[0]], allPlaces: [places[0]] });
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  view.update({});
+  expect(screen.getByRole("button", { name: "새별오름" })).toBeInTheDocument();
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 });

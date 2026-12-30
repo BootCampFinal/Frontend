@@ -109,6 +109,10 @@ export function PlaceList(props: Props) {
   const planned = editable && allPlaces.find(({ id }) => id === planning);
   const seen = allPlaces.find(({ id }) => id === detail);
   const moved = editable && allPlaces.find(({ id }) => id === moving?.placeId);
+  // 되돌려졌을 때 하던 일 위로 다시 뜨지 않게 한다
+  if (planning && !planned) setPlanning(undefined);
+  if (detail && !seen) setDetail(undefined);
+  if (moving && !moved) setMoving(undefined);
 
   return (
     <div ref={list} className="flex h-full flex-col gap-[11px] overflow-y-auto px-4 pt-3.5 pb-10 lg:gap-3 lg:px-3 lg:pt-[18px] lg:pb-6">

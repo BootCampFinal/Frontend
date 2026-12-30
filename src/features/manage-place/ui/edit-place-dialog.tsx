@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Place, Tag } from "@/entities/place";
 import { textLength, useAutoSave, useSafeClose, type SaveStatus } from "@/shared/lib";
 import { Dialog, DialogHeader, GoneDialog, LeaveDialog, PrimaryButton, SaveSign, TextArea, TextField, WarningBox } from "@/shared/ui";
@@ -48,6 +48,9 @@ export function EditPlaceDialog({ roomId, version, place, tags, gone, onStatus, 
     },
   });
   const { asking, closing, close, stay, leave } = useSafeClose({ status, flush, stop, onClose });
+  // 한 번 지워지면 저장을 멈추므로, 되돌려져도 고치는 창으로 돌아가지 않는다
+  const [lost, setLost] = useState(gone);
+  if (gone && !lost) setLost(true);
   const length = textLength(values.description.trim());
   const tooLong = checkDescription(values.description.trim());
 
@@ -57,14 +60,14 @@ export function EditPlaceDialog({ roomId, version, place, tags, gone, onStatus, 
   }, [status, onStatus]);
 
   useEffect(() => {
-    if (gone) stop();
-  }, [gone, stop]);
+    if (lost) stop();
+  }, [lost, stop]);
 
   useEffect(() => {
     if (!asking) nameInput.current?.focus(); // 그냥 두면 닫기 버튼에 초점이 간다
   }, [asking]);
 
-  if (gone) {
+  if (lost) {
     return (
       <GoneDialog
         title="다른 사람이 이 장소를 먼저 지웠어요"
