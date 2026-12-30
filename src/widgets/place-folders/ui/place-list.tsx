@@ -6,16 +6,17 @@ import { flushSync } from "react-dom";
 import { PlaceCard, type Folder, type Place, type Tag } from "@/entities/place";
 import { dayName, daysText, type DragCard, type PlanItem } from "@/entities/plan-item";
 import { AddToPlanDialog } from "@/features/add-to-plan";
-import { FolderDialog } from "@/features/create-folder";
+import { DeleteFolderDialog, FolderDialog } from "@/features/create-folder";
 import { GRIP, GripIcon, MenuButton, useGrab, type ToastContent } from "@/shared/ui";
 
 type Props = {
   roomId: number;
   folders: Folder[];
   tags: Tag[];
+  /** 보일 후보지. 지도에서 날짜나 태그를 고르면 일부만 온다. */
   places: Place[];
-  /** 지도에서 날짜나 태그를 골라 일부만 넘겨받았다. */
-  filtered?: boolean;
+  /** 고른 조건과 상관없이 모든 후보지. 폴더를 지울 때 몇 곳이 함께 지워지는지 센다. */
+  allPlaces: Place[];
   /** 골라 보는 중이라고 알리는 글 */
   note?: string;
   /** 지도에서 누른 곳. 값이 바뀔 때마다 그 카드가 보이게 옮긴다. */
@@ -34,6 +35,8 @@ type Props = {
   pinButton: Ref<HTMLButtonElement>;
   /** 묻지 않고 바로 지운다. 부르자마자 `places`에서 빠져야 한다. */
   onDelete: (place: Place) => void;
+  /** 안의 후보지와 함께 지운다. 부르자마자 `folders`와 `places`에서 빠져야 한다. */
+  onDeleteFolder: (folder: Folder) => void;
   onToast: (toast?: ToastContent) => void;
   /** 폴더를 바꾸거나 날짜에 담았다. 회의실 상태를 다시 받아야 한다. */
   onChanged: () => void;
@@ -41,11 +44,12 @@ type Props = {
 
 /** 후보지 칸. 폴더를 고르면 그 폴더에 담은 곳만 보인다. */
 export function PlaceList(props: Props) {
-  const { roomId, folders, tags, places, filtered, note, aim, dates, planItems, editable, backFromSearch } = props;
-  const { onSearch, pinning, onPin, pinButton, onDelete, onToast, onChanged } = props;
+  const { roomId, folders, tags, places, allPlaces, note, aim, dates, planItems, editable, backFromSearch } = props;
+  const { onSearch, pinning, onPin, pinButton, onDelete, onDeleteFolder, onToast, onChanged } = props;
   const list = useRef<HTMLDivElement>(null);
   const [picked, setPicked] = useState<number>();
   const [dialog, setDialog] = useState<{ folder?: Folder }>(); // folder가 있으면 이름 바꾸기, 없으면 새 폴더
+  const [asking, setAsking] = useState<number>(); // 후보지가 들어 있어 지울지 묻고 있는 폴더
   const [planning, setPlanning] = useState<number>(); // 날짜에 담으려고 고른 후보지
   // 디자인처럼 기본 폴더는 따로 보이지 않는다. 거기 담은 곳은 전체에서 본다
   const made = folders.filter(({ isDefault }) => !isDefault);
@@ -70,6 +74,29 @@ export function PlaceList(props: Props) {
     list.current?.querySelector<HTMLElement>(next ? `[data-place="${next.id}"] [aria-haspopup]` : "button")?.focus();
   }
 
+  const countIn = (folderId: number) => allPlaces.filter((place) => place.folderId === folderId).length;
+
+  /** 후보지가 들어 있으면 먼저 묻는다. */
+  function askOrDelete(folder: Folder) {
+    if (countIn(folder.id) > 0) {
+      setDialog(undefined);
+      setAsking(folder.id);
+    } else deleteFolder(folder);
+  }
+
+  /** 누른 폴더 버튼이 사라지므로 「전체」로 초점을 옮긴다. */
+  function deleteFolder(folder: Folder) {
+    flushSync(() => {
+      setDialog(undefined);
+      setAsking(undefined);
+      setPicked(undefined); // 지우지 못해 폴더가 다시 나타나도 전체를 보인다
+      onDeleteFolder(folder);
+    });
+    list.current?.querySelector<HTMLElement>("[data-all]")?.focus();
+  }
+
+  const doomed = editable && made.find(({ id }) => id === asking);
+  if (asking && !doomed) setAsking(undefined); // 그사이 다른 사람이 지웠다
   const planned = editable && places.find(({ id }) => id === planning); // 그사이 지워지면 창도 닫힌다
 
   return (
@@ -108,7 +135,7 @@ export function PlaceList(props: Props) {
 
       {(editable || made.length > 0) && (
         <div role="group" aria-label="폴더" className="flex shrink-0 flex-wrap items-center gap-[7px] lg:gap-1.5">
-          <button type="button" aria-pressed={!folder} onClick={() => setPicked(undefined)} className={chip(!folder)}>
+          <button type="button" data-all aria-pressed={!folder} onClick={() => setPicked(undefined)} className={chip(!folder)}>
             전체
           </button>
           {made.map(({ id, name }) => {
@@ -146,7 +173,7 @@ export function PlaceList(props: Props) {
       {shown.length === 0 && (
         <div className="flex flex-col items-center gap-2.5 rounded-[14px] border border-dashed border-ink-faint/50 px-3.5 py-[26px] text-center">
           <Image src="/images/yellow-ticket.svg" alt="" width={92} height={98} />
-          <p className="text-body font-bold">{filtered ? "고른 조건에 맞는 곳이 없어요" : folder ? "아직 담은 곳이 없어요" : "가고 싶은 곳을 모아 보세요"}</p>
+          <p className="text-body font-bold">{places.length < allPlaces.length ? "고른 조건에 맞는 곳이 없어요" : folder ? "아직 담은 곳이 없어요" : "가고 싶은 곳을 모아 보세요"}</p>
         </div>
       )}
       {shown.length > 0 && (
@@ -210,6 +237,15 @@ export function PlaceList(props: Props) {
             setPicked(id);
             onChanged();
           }}
+          onDelete={dialog.folder && (() => askOrDelete(dialog.folder!))}
+        />
+      )}
+      {doomed && (
+        <DeleteFolderDialog
+          name={doomed.name}
+          count={countIn(doomed.id)}
+          onClose={() => setAsking(undefined)}
+          onDelete={() => deleteFolder(doomed)}
         />
       )}
     </div>

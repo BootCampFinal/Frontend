@@ -12,10 +12,12 @@ type Props = {
   folder?: Folder;
   onClose: () => void;
   onSaved: (id: number) => void;
+  /** 있으면 「폴더 지우기」 버튼이 보인다. */
+  onDelete?: () => void;
 };
 
 /** 폴더 이름을 적는 창. 열려 있는 동안에만 그린다. */
-export function FolderDialog({ roomId, folder, onClose, onSaved }: Props) {
+export function FolderDialog({ roomId, folder, onClose, onSaved, onDelete }: Props) {
   const input = useRef<HTMLInputElement>(null);
   const [name, setName] = useState(folder?.name ?? "");
   const [error, setError] = useState<string>();
@@ -64,10 +66,14 @@ export function FolderDialog({ roomId, folder, onClose, onSaved }: Props) {
             setError(undefined);
           }}
         />
-        {/* 한계: 「폴더 지우기」 버튼은 25번 이슈에서 이 아래에 넣는다. */}
         <PrimaryButton type="submit" disabled={sending} className="h-[52px] w-full">
           {sending ? "저장하는 중…" : label}
         </PrimaryButton>
+        {onDelete && (
+          <PrimaryButton tone="danger" icon="trash" disabled={sending} onClick={onDelete} className="h-12 w-full">
+            폴더 지우기
+          </PrimaryButton>
+        )}
       </form>
     </Dialog>
   );
