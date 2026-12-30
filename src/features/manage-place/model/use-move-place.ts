@@ -51,11 +51,13 @@ export function useMovePlace({ state, onToast, onChanged }: Options) {
     onChanged(); // 실패했을 때도 받는다. 그사이 지워졌거나 권한이 바뀌었을 수 있다
   }
 
-  const movesOf = Map.groupBy(moves.filter(isWaiting), ({ placeId }) => placeId);
+  const waiting = moves.filter(isWaiting);
   return {
     state: {
       ...state,
-      places: state.places.map((place): Place => Object.assign({}, place, ...(movesOf.get(place.id) ?? []).map(({ to }) => to))),
+      places: state.places.map((place): Place =>
+        Object.assign({}, place, ...waiting.filter(({ placeId }) => placeId === place.id).map(({ to }) => to)),
+      ),
     },
     saving: moves.some(({ savedAt }) => savedAt === undefined),
     move(place: Place, { id, name, isDefault }: Folder) {
