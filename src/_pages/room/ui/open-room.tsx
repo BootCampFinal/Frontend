@@ -11,6 +11,7 @@ import type { FoundPlace } from "@/features/search-place";
 import { useUndo } from "@/features/undo";
 import { firstDay, tripDates, tripText, type SaveStatus } from "@/shared/lib";
 import { PrimaryButton, SaveSign, Toast } from "@/shared/ui";
+import { ChangeLog } from "@/widgets/change-log";
 import { DayPlan } from "@/widgets/day-plan";
 import { PlaceList, PlaceSearch } from "@/widgets/place-folders";
 import { RoomMap } from "@/widgets/room-map";
@@ -36,6 +37,7 @@ export function OpenRoom({ state, justCreated, onReload }: Props) {
   const [wanted, setWanted] = useState(SHOW_ALL); // 골라 보는 날짜와 태그
   const [aim, setAim] = useState<{ placeId: number }>(); // 누른 핀. 다시 누르면 새 값이라 목록이 다시 따라간다
   const [pinning, setPinning] = useState(false); // 지도에 직접 핀을 찍는 중
+  const [logOpen, setLogOpen] = useState(false); // 변경 기록
   const pinButton = useRef<HTMLButtonElement>(null);
   const { notices, undoing } = useUndo({ roomId: room.id, onChanged: onReload });
   const { onToast } = notices;
@@ -101,9 +103,10 @@ export function OpenRoom({ state, justCreated, onReload }: Props) {
   }
 
   const searching = editable && search === "open";
-  // 좁은 화면에서는 장소 찾기가 한 화면을 다 쓴다
-  const top = searching && view === "places" ? "max-lg:hidden" : "";
-  const panel = (name: View) => (view === name ? "" : "max-lg:hidden");
+  // 좁은 화면에서는 장소 찾기와 변경 기록이 한 화면을 다 쓴다
+  const top = logOpen || (searching && view === "places") ? "max-lg:hidden" : "";
+  const panel = (name: View) => (view === name && !logOpen ? "" : "max-lg:hidden");
+  const logButton = { open: logOpen, onToggle: () => setLogOpen(!logOpen) };
 
   return (
     <div className="flex h-dvh flex-col bg-white">
@@ -151,7 +154,8 @@ export function OpenRoom({ state, justCreated, onReload }: Props) {
             </span>
           </p>
         )}
-        <div className="ml-2 shrink-0 lg:ml-auto">
+        <div className="ml-2 flex shrink-0 items-center gap-2.5 lg:ml-auto">
+          <LogButton {...logButton} className="size-10 rounded-[11px] max-lg:hidden" />
           <OnlineMembers {...state} />
         </div>
         {!editable && <RequestEditButton asking={asking} className="h-11 max-lg:hidden" />}
@@ -182,8 +186,8 @@ export function OpenRoom({ state, justCreated, onReload }: Props) {
         )}
       </header>
 
-      <div className={`border-b border-line px-4 pt-1 pb-2 lg:hidden ${top}`}>
-        <div role="group" aria-label="보기 고르기" className="flex h-11 rounded-xl bg-tile p-1">
+      <div className={`flex gap-2 border-b border-line px-4 pt-1 pb-2 lg:hidden ${top}`}>
+        <div role="group" aria-label="보기 고르기" className="flex h-11 min-w-0 flex-1 rounded-xl bg-tile p-1">
           <ViewButton name="map" view={view} onPick={setView}>
             지도
           </ViewButton>
@@ -194,9 +198,10 @@ export function OpenRoom({ state, justCreated, onReload }: Props) {
             후보지 <span className="text-caption font-normal text-ink-faint">{places.length}</span>
           </ViewButton>
         </div>
+        <LogButton {...logButton} className="size-11 rounded-xl" />
       </div>
 
-      <main className="flex min-h-0 flex-1">
+      <main className="relative flex min-h-0 flex-1">
         <CardDrag places={places} tags={tags} planItems={planItems} onDropPlace={drop}>
           <section
             aria-labelledby="places-title"
@@ -287,14 +292,17 @@ export function OpenRoom({ state, justCreated, onReload }: Props) {
             />
           </section>
         </CardDrag>
+        {logOpen && (
+          <ChangeLog roomId={room.id} version={state.version} members={members} onClose={() => setLogOpen(false)} />
+        )}
       </main>
 
       {/* 좁은 화면에서는 알림이 아래의 요청 칸을 가리지 않게 그 위로 올린다. translate를 쓰면 안의 fixed가 이 자리를 기준으로 놓인다 */}
-      <div className={editable ? "" : "max-lg:translate-y-5"}>
+      <div className={editable || logOpen ? "" : "max-lg:translate-y-5"}>
         <Toast {...notices} />
       </div>
       {!editable && (
-        <div className="shrink-0 border-t border-line bg-white px-4 pt-3.5 pb-11 lg:hidden">
+        <div className={`shrink-0 border-t border-line bg-white px-4 pt-3.5 pb-11 lg:hidden ${logOpen ? "max-lg:hidden" : ""}`}>
           <RequestEditButton asking={asking} again="편집 권한 다시 요청" className="h-[54px] w-full" />
         </div>
       )}
@@ -339,6 +347,20 @@ export function OpenRoom({ state, justCreated, onReload }: Props) {
     </div>
   );
 }
+
+type LogButtonProps = { open: boolean; onToggle: () => void; className: string };
+
+const LogButton = ({ open, onToggle, className }: LogButtonProps) => (
+  <button
+    type="button"
+    aria-label="변경 기록"
+    aria-expanded={open}
+    onClick={onToggle}
+    className={`flex shrink-0 cursor-pointer items-center justify-center bg-tile hover:brightness-95 focus-visible:outline-2 focus-visible:outline-navy ${className}`}
+  >
+    <Image src="/images/icons/history.svg" alt="" width={20} height={20} />
+  </button>
+);
 
 type ViewButtonProps = { name: View; view: View; onPick: (view: View) => void; children: ReactNode };
 

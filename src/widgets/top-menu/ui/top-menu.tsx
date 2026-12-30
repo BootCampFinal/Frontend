@@ -11,8 +11,14 @@ const MENU = [{ name: "내 회의실", href: "/rooms", also: ["/rooms/new"] }];
 
 const focus = "focus-visible:outline-2 focus-visible:outline-navy";
 
-/** 로그인한 뒤의 화면에 함께 쓰는 위쪽 메뉴. 좁은 화면에서는 로고와 children만 보인다. */
-export function TopMenu({ children }: { children?: ReactNode }) {
+type Props = {
+  /** 로그인하지 않아도 열리는 화면에서 끈다. */
+  settings?: boolean;
+  children?: ReactNode;
+};
+
+/** 로그인한 뒤의 화면에 함께 쓰는 위쪽 메뉴. 좁은 화면에서는 로고, children, 설정 버튼만 보인다. */
+export function TopMenu({ settings = true, children }: Props) {
   const path = usePathname();
   return (
     <header className="flex h-14 items-center justify-between gap-4 border-b border-line bg-white pr-5 pl-4 sm:h-[77px] sm:pr-[46px] sm:pl-10">
@@ -41,6 +47,16 @@ export function TopMenu({ children }: { children?: ReactNode }) {
           새 회의실
         </PrimaryLink>
         {children}
+        {settings && (
+          <Link
+            href="/me"
+            aria-label="내 정보"
+            aria-current={path === "/me" ? "page" : undefined}
+            className={`flex size-[41px] shrink-0 items-center justify-center rounded-[11px] bg-navy transition hover:brightness-125 focus-visible:outline-offset-2 ${focus}`}
+          >
+            <Image src="/images/icons/settings-white.svg" alt="" width={20} height={20} />
+          </Link>
+        )}
       </div>
     </header>
   );
