@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 import type { Place, Tag } from "@/entities/place";
 import { textLength, useAutoSave, useSafeClose, type SaveStatus } from "@/shared/lib";
 import { Dialog, DialogHeader, GoneDialog, LeaveDialog, PrimaryButton, SaveSign, TextArea, TextField, WarningBox } from "@/shared/ui";
@@ -63,6 +63,16 @@ export function EditPlaceDialog({ roomId, version, place, tags, gone, tagDialog,
     onStatus(status);
     return () => onStatus("idle");
   }, [status, onStatus]);
+
+  // 저장하지 못한 태그가 지워졌으면 서버처럼 기타로 바꾼다. 그대로 두면 같이 보내는 글도 저장되지 않는다
+  const tagLost = edits.tagId !== undefined && edits.tagId.savedAt === undefined && !tags.some(({ id }) => id === values.tagId);
+  const pickEtc = useEffectEvent(() => {
+    const etc = tags.find(({ code }) => code === "ETC");
+    if (etc) change("tagId", etc.id);
+  });
+  useEffect(() => {
+    if (tagLost) pickEtc();
+  }, [tagLost]);
 
   useEffect(() => {
     if (lost) stop();

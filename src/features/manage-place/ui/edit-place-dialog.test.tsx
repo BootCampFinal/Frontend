@@ -24,9 +24,9 @@ const place: Place = {
 const tags: Tag[] = [{ id: 21, name: "명소", code: "SIGHT" }, { id: 23, name: "카페", code: "CAFE" }];
 const saved = (version = 2) => accept({ id: 3, version, skippedFields: [] });
 
-type Changed = { version?: number; gone?: boolean } & Partial<Place>;
-const dialog = ({ version = 1, gone = false, ...changed }: Changed = {}) => (
-  <EditPlaceDialog roomId={7} version={version} place={{ ...place, ...changed }} tags={tags} gone={gone} tagDialog={tagDialog} {...on} />
+type Changed = { version?: number; gone?: boolean; tags?: Tag[] } & Partial<Place>;
+const dialog = ({ version = 1, gone = false, tags: now = tags, ...changed }: Changed = {}) => (
+  <EditPlaceDialog roomId={7} version={version} place={{ ...place, ...changed }} tags={now} gone={gone} tagDialog={tagDialog} {...on} />
 );
 
 /** 태그 창은 manage-tag의 테스트에서 본다. */
@@ -156,6 +156,24 @@ test("새 태그를 만들고 돌아오면 그 태그를 저장하고, 적던 �
   expect(screen.getByRole("button", { name: "카페", pressed: true })).toBeInTheDocument();
   expect(calls()).toEqual(["PATCH /api/rooms/7/places/3"]);
   expect(sentBody()).toMatchObject({ tagId: 23 });
+});
+
+test("저장하지 못한 태그가 지워지면 기타로 바꿔 적은 글과 함께 저장한다", async () => {
+  const withEtc = [...tags, { id: 25, name: "기타", code: "ETC" }];
+  const { rerender } = render(dialog({ tags: withEtc }));
+  refuse(500, "INTERNAL_ERROR");
+  type(description(), "겉옷 챙기기");
+  await press("카페");
+  await pause();
+  expect(screen.getByRole("alert")).toBeInTheDocument();
+  const before = calls().length;
+  saved(3);
+  rerender(dialog({ version: 2, tags: withEtc.filter(({ id }) => id !== 23) }));
+  expect(screen.getByRole("button", { name: "기타", pressed: true })).toBeInTheDocument();
+  await pause();
+  expect(sentBody()).toEqual({ description: "겉옷 챙기기", tagId: 25 });
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  expect(calls()).toHaveLength(before + 1);
 });
 
 test("태그 창이 떠 있는 동안 다른 사람이 지우면 알린다", async () => {
