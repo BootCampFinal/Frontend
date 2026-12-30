@@ -9,6 +9,7 @@ import { AddToPlanDialog } from "@/features/add-to-plan";
 import { DeleteFolderDialog, FolderDialog } from "@/features/create-folder";
 import { MovePlaceDialog } from "@/features/manage-place";
 import { GRIP, GripIcon, MenuButton, PrimaryButton, useGrab, type ToastContent } from "@/shared/ui";
+import { FolderRow } from "./folder-row";
 
 type Props = {
   roomId: number;
@@ -58,7 +59,6 @@ export function PlaceList(props: Props) {
   const [planning, setPlanning] = useState<number>(); // 날짜에 담으려고 고른 후보지
   const [detail, setDetail] = useState<number>(); // 자세히 보는 후보지
   const [moving, setMoving] = useState<{ placeId: number; first?: number }>(); // 다른 폴더로 옮기려고 고른 후보지. first는 방금 만든 폴더
-  // 디자인처럼 기본 폴더는 따로 보이지 않는다. 거기 담은 곳은 전체에서 본다
   const made = folders.filter(({ isDefault }) => !isDefault);
   const folder = made.find(({ id }) => id === picked); // 폴더가 지워지면 전체로 돌아간다
   const shown = folder ? places.filter(({ folderId }) => folderId === folder.id) : places;
@@ -115,7 +115,7 @@ export function PlaceList(props: Props) {
   if (moving && !moved) setMoving(undefined);
 
   return (
-    <div ref={list} className="flex h-full flex-col gap-[11px] overflow-y-auto px-4 pt-3.5 pb-10 lg:gap-3 lg:px-3 lg:pt-[18px] lg:pb-6">
+    <div ref={list} data-place-column className="flex h-full flex-col gap-[11px] overflow-y-auto px-4 pt-3.5 pb-10 lg:gap-3 lg:px-3 lg:pt-[18px] lg:pb-6">
       <div className="flex min-h-[34px] shrink-0 items-center gap-[7px] max-lg:sr-only">
         <h2 id="places-title" className="text-panel font-bold">
           후보지
@@ -149,40 +149,15 @@ export function PlaceList(props: Props) {
       )}
 
       {(editable || made.length > 0) && (
-        <div role="group" aria-label="폴더" className="flex shrink-0 flex-wrap items-center gap-[7px] lg:gap-1.5">
-          <button type="button" data-all aria-pressed={!folder} onClick={() => setPicked(undefined)} className={chip(!folder)}>
-            전체
-          </button>
-          {made.map(({ id, name }) => {
-            const chosen = id === folder?.id;
-            return (
-              <button
-                key={id}
-                type="button"
-                aria-pressed={chosen}
-                title={chosen && editable ? "한 번 더 누르면 이름을 바꿀 수 있어요" : undefined}
-                onClick={() => {
-                  if (!chosen) setPicked(id);
-                  else if (editable) setDialog({ folder });
-                }}
-                className={chip(chosen)}
-              >
-                <Image src={`/images/icons/${chosen ? "folder-white" : "folder"}.svg`} alt="" width={13} height={13} className="size-[15px] shrink-0 lg:size-[13px]" />
-                <span className="truncate">{name}</span>
-              </button>
-            );
-          })}
-          {editable && (
-            <button
-              type="button"
-              aria-label="새 폴더 만들기"
-              onClick={() => setDialog({})}
-              className="flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-tile hover:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy lg:size-8"
-            >
-              <Image src="/images/icons/plus-soft.svg" alt="" width={15} height={15} />
-            </button>
-          )}
-        </div>
+        <FolderRow
+          folders={folders}
+          places={allPlaces}
+          chosen={folder}
+          editable={editable}
+          onPick={setPicked}
+          onRename={(folder) => setDialog({ folder })}
+          onNew={() => setDialog({})}
+        />
       )}
 
       {shown.length === 0 && (
@@ -339,10 +314,9 @@ export function PlaceList(props: Props) {
 
 type RowProps = { place: Place; tag?: Tag; days: string; chosen: boolean; editable: boolean; menu: ReactNode; onOpen: () => void };
 
-/** 후보지 카드 한 줄. 누르면 자세히 보고, 넓은 화면에서는 끌어서 일정에 담는다. */
+/** 후보지 카드 한 줄. 누르면 자세히 보고, 끌어서 폴더로 옮긴다. 넓은 화면에서는 일정에도 담는다. */
 function PlaceRow({ place, tag, days, chosen, editable, menu, onOpen }: RowProps) {
   const { card, grip, isDragging } = useGrab(`place-${place.id}`, { placeId: place.id } satisfies DragCard, !editable);
-  // 한계: 좁은 화면에서는 일정이 같이 보이지 않아 손잡이를 숨긴다. 폴더로 끌어 옮기는 36번 이슈에서 보이게 한다
   return (
     <li data-place={place.id} {...card} className={editable ? "select-none" : ""}>
       <PlaceCard
@@ -352,7 +326,7 @@ function PlaceRow({ place, tag, days, chosen, editable, menu, onOpen }: RowProps
         look={isDragging ? "left" : chosen ? "chosen" : "plain"}
         grip={
           editable && (
-            <span {...grip} className={`${GRIP} relative z-1 -mr-2 w-8 max-lg:hidden`}>
+            <span {...grip} className={`${GRIP} relative z-1 -mr-2 w-8`}>
               <GripIcon />
             </span>
           )
@@ -363,6 +337,3 @@ function PlaceRow({ place, tag, days, chosen, editable, menu, onOpen }: RowProps
     </li>
   );
 }
-
-const chip = (chosen: boolean) =>
-  `flex h-10 max-w-full min-w-0 cursor-pointer items-center gap-[5px] rounded-full px-[15px] text-label font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy lg:h-8 lg:px-3 lg:text-caption ${chosen ? "bg-navy text-white" : "bg-tile text-ink-soft hover:brightness-95"}`;

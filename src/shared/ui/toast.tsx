@@ -4,7 +4,7 @@ import Image from "next/image";
 import { useEffect, useEffectEvent, useLayoutEffect, useRef } from "react";
 import { useTabToUndo } from "./use-tab-to-undo";
 
-type Icon = "check-white" | "folder-white" | "info-white" | "minus-white" | "trash-white" | "warning-white";
+type Icon = "check-white" | "folder-white" | "info-white" | "minus-white" | "pin-white" | "trash-white" | "warning-white";
 
 /**
  * `onRetry`가 있으면 실패를 알리는 것이고 「다시 하기」 버튼이 붙는다. `icon`은 글 앞에 붙는 그림이다.

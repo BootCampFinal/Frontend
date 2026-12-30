@@ -7,9 +7,10 @@ import { isShown, type PlanFilter, type PlanItem } from "@/entities/plan-item";
 import type { FoundPlace } from "@/features/search-place";
 import type { ToastContent } from "@/shared/ui";
 import { loadKakaoMaps } from "../api/load-kakao-maps";
-import { focusPoints } from "../model/map-focus";
+import { focusPoints, type Point } from "../model/map-focus";
 import { openMap, type OpenMap } from "../model/open-map";
 import { NO_DAY_COLOR, toRoomPins } from "../model/room-pins";
+import { DraggablePin } from "./draggable-pin";
 import { MapFilters } from "./map-filters";
 import { MapPin } from "./map-pin";
 import { PinCard } from "./pin-card";
@@ -38,6 +39,8 @@ type Props = {
   /** 핀을 눌렀다. 카드를 닫으면 값이 없다. */
   onChoose: (placeId?: number) => void;
   onEdit: (place: Place) => void;
+  /** 핀을 끌어다 놓았다. 부르자마자 `places`에서 자리가 바뀌어야 한다. */
+  onMovePin: (place: Place, to: Point) => void;
   onShowInList: () => void;
   /** 찍은 곳을 후보지에 넣었다. */
   onPinned: (name: string) => void;
@@ -48,10 +51,11 @@ type Props = {
 
 /** 담은 곳과 검색 결과를 핀으로 보여 주는 지도. 감싸는 칸을 가득 채운다. */
 export function RoomMap(props: Props) {
-  const { tags, places, planItems, dates, day, found, filter, chosen, pinning, tagDialog, onFilter, onChoose, onPinned, onStopPin, ...card } = props;
+  const { tags, places, planItems, dates, day, found, filter, chosen, pinning, tagDialog, onFilter, onChoose, onMovePin, onPinned, onStopPin, ...card } = props;
   const box = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<OpenMap>();
   const [failed, setFailed] = useState(false);
+  const [dragging, setDragging] = useState(false); // 누른 핀을 끄는 중
   const [first] = useState(() => new Set(places.map(({ id }) => id))); // 처음부터 있던 핀은 떨어지지 않는다
   const lastFilter = useRef(filter);
   const lastPinning = useRef(pinning);
@@ -127,15 +131,29 @@ export function RoomMap(props: Props) {
               front={pin.placeId === chosenPlace?.id}
             >
               <div data-pin={pin.placeId}>
-                <MapPin
-                  pin={pin}
-                  index={index}
-                  isNew={!first.has(pin.placeId)}
-                  title={pin.placeId === chosenPlace?.id ? chosenPlace.name : undefined}
-                  onPick={() => {
-                    if (!pinning) onChoose(pin.placeId);
-                  }}
-                />
+                {/* 누른 핀만 끌린다. 지도를 옮기려다 핀이 움직이면 안 된다 */}
+                <DraggablePin
+                  on={map}
+                  at={pin}
+                  disabled={!card.editable || pinning || pin.placeId !== chosenPlace?.id}
+                  left={
+                    <div className="origin-[50%_96%] scale-140">
+                      <MapPin pin={pin} />
+                    </div>
+                  }
+                  onMove={(to) => onMovePin(places[index], to)}
+                  onDragging={setDragging}
+                >
+                  <MapPin
+                    pin={pin}
+                    index={index}
+                    isNew={!first.has(pin.placeId)}
+                    title={pin.placeId === chosenPlace?.id ? chosenPlace.name : undefined}
+                    onPick={() => {
+                      if (!pinning) onChoose(pin.placeId);
+                    }}
+                  />
+                </DraggablePin>
               </div>
             </PinOverlay>
           ))}
@@ -175,6 +193,7 @@ export function RoomMap(props: Props) {
               stops={pins.find(({ placeId }) => placeId === chosenPlace.id)!.stops}
               dates={dates}
               planItems={planItems}
+              dragging={dragging}
               onClose={closeCard}
             />
           )}

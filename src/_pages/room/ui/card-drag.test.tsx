@@ -19,6 +19,9 @@ beforeEach(() => {
   Element.prototype.getBoundingClientRect = function (this: Element) {
     const rows = [...document.querySelectorAll("[data-plan-column] :is(h3, li:not([hidden]), section > p)")];
     const mine = rows.filter((row) => row === this || (this.matches("section") && this.contains(row))).map((row) => rows.indexOf(row));
+    if (this.matches("[role=group][aria-label=폴더]")) return new DOMRect(0, -200, 290, 100);
+    const chip = [...document.querySelectorAll("[role=group][aria-label=폴더] > button")].indexOf(this);
+    if (chip >= 0) return new DOMRect(chip * 100, -200, 90, 100);
     if (this.matches("[data-plan-column]")) return new DOMRect(300, 0, 400, BAR + ROW);
     if (this.matches(".absolute.bottom-0")) return new DOMRect(300, BAR, 400, ROW);
     return mine.length > 0 ? new DOMRect(300, mine[0] * ROW, 400, mine.length * ROW) : new DOMRect();
@@ -172,5 +175,63 @@ test("보기만 하는 사람은 끌 수 없다", () => {
   carry(candidate(3), row(1));
   release();
   expect(names("1일차")).toEqual(["1일출봉", "2식당"]);
+  expect(calls()).toEqual([]);
+});
+
+const withFolders = {
+  folders: [{ id: 11, name: "기본", isDefault: true }, { id: 12, name: "바다", isDefault: false }, { id: 13, name: "먹을 곳", isDefault: false }],
+  places: [place(1, "일출봉"), place(2, "식당"), { ...place(3, "쇠소깍"), folderId: 12 }],
+};
+const folders = () => within(screen.getByRole("group", { name: "폴더" })).getAllByRole("button").map((button) => button.textContent);
+const candidates = () => within(screen.getByRole("region", { name: "후보지" })).queryAllByRole("listitem").map((card) => card.textContent);
+/** 폴더 줄에서 몇 번째 버튼 위로 가는지 */
+const carryToFolder = (card: Element, index: number) => carry(card, -150, index * 100 + 50);
+
+test("후보지를 폴더에 놓으면 폴더만 바꾸고, 일차 배지는 그대로다", async () => {
+  render(view(withFolders));
+  carryToFolder(candidate(1), 1);
+  expect(candidate(1)).toHaveTextContent("1일차, 2일차");
+  accept({ id: 1, version: 2, skippedFields: [] });
+  release();
+  await waitFor(() => expect(onReload).toHaveBeenCalled());
+  expect(calls()).toEqual(["PATCH /api/rooms/7/places/1"]);
+  expect(sentBody()).toEqual({ folderId: 12 });
+  expect(names("1일차")).toEqual(["1일출봉", "2식당"]);
+  expect(await screen.findByText("일출봉을 ‘바다’ 폴더로 옮겼어요")).toBeInTheDocument();
+  await new Promise((done) => setTimeout(done, 50)); // dnd-kit은 놓은 뒤 50ms 동안 클릭을 막는다
+  fireEvent.click(screen.getByRole("button", { name: "바다" }));
+  expect(candidates()).toEqual(["일출봉1일차, 2일차", "쇠소깍"]);
+});
+
+test("폴더를 보다가 끌면 전체가 기본 폴더로 바뀌고, 거기 놓으면 폴더에서 빠진다", async () => {
+  render(view(withFolders));
+  fireEvent.click(screen.getByRole("button", { name: "바다" }));
+  expect(folders()).toEqual(["전체", "바다", "먹을 곳", ""]);
+  carryToFolder(candidate(3), 0);
+  expect(folders()).toEqual(["기본 폴더", "바다", "먹을 곳"]);
+  accept({ id: 3, version: 2, skippedFields: [] });
+  release();
+  expect(candidates()).toEqual([]);
+  expect(await screen.findByText("쇠소깍을 기본 폴더로 옮겼어요")).toBeInTheDocument();
+  expect(sentBody()).toEqual({ folderId: 11 });
+  expect(folders()).toEqual(["전체", "바다", "먹을 곳", ""]);
+});
+
+test.each([
+  ["같은 폴더", () => carryToFolder(candidate(3), 1)],
+  ["전체", () => carryToFolder(candidate(3), 0)],
+  ["담은 항목을 폴더에", () => carryToFolder(planned(42), 1)],
+])("폴더 줄에 놓아도 저장하지 않는다: %s", (_, act) => {
+  render(view(withFolders));
+  act();
+  release();
+  expect(calls()).toEqual([]);
+  expect(names("1일차")).toEqual(["1일출봉", "2식당"]);
+});
+
+test("보기만 하는 사람은 폴더로도 끌 수 없다", () => {
+  render(view({ ...withFolders, members: [{ id: 1, nickname: "영희", role: "VIEWER", status: "ACTIVE" }] }));
+  carryToFolder(candidate(1), 1);
+  release();
   expect(calls()).toEqual([]);
 });

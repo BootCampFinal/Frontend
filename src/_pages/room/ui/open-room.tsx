@@ -50,7 +50,7 @@ export function OpenRoom({ state: loaded, justCreated, onReload }: Props) {
   const dates = tripDates(room);
   const [editing, setEditing] = useState<Place>(); // 이름과 설명, 태그를 고치는 후보지. 열 때의 것
   const [placeStatus, setPlaceStatus] = useState<SaveStatus>("idle");
-  const { state: moved, saving: movingPlace, move: movePlace } = useMovePlace({ state, onToast, onChanged: onReload });
+  const { state: moved, saving: movingPlace, move: movePlace, movePin } = useMovePlace({ state, onToast, onChanged: onReload });
   const { state: kept, deleting: deletingFolder, remove: removeFolder } = useDeleteFolder({ state: moved, onToast, onChanged: onReload });
   const { places, planItems, deleting, remove } = useDeletePlace({ state: kept, onToast, onChanged: onReload });
   const { items, saving, drop } = useDropPlace({ state: { ...state, places, planItems }, onToast, onChanged: onReload });
@@ -73,6 +73,12 @@ export function OpenRoom({ state: loaded, justCreated, onReload }: Props) {
     if (typeof filter.day === "number") setPicked(filter.day);
     setWanted(filter);
     setAim(undefined);
+  }
+
+  function dropInFolder(placeId: number, folderId: number) {
+    const place = places.find(({ id }) => id === placeId);
+    const folder = kept.folders.find(({ id }) => id === folderId);
+    if (place && folder && place.folderId !== folderId) movePlace(place, folder); // 끄는 사이 다른 사람이 지웠거나 먼저 옮겼을 수 있다
   }
 
   function showInList() {
@@ -224,7 +230,7 @@ export function OpenRoom({ state: loaded, justCreated, onReload }: Props) {
       </div>
 
       <main className="relative flex min-h-0 flex-1">
-        <CardDrag places={places} tags={tags} planItems={planItems} onDropPlace={drop}>
+        <CardDrag places={places} tags={tags} planItems={planItems} onDropPlace={drop} onDropFolder={dropInFolder}>
           <section
             aria-labelledby="places-title"
             className={`w-full shrink-0 border-line lg:w-[300px] lg:border-r ${panel("places")}`}
@@ -304,6 +310,7 @@ export function OpenRoom({ state: loaded, justCreated, onReload }: Props) {
               onFilter={filterBy}
               onChoose={(placeId) => setAim(placeId === undefined ? undefined : { placeId })}
               onEdit={setEditing}
+              onMovePin={movePin}
               onShowInList={showInList}
               pinning={pinning && editable}
               tagDialog={tagDialog}

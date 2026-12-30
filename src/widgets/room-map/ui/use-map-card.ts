@@ -7,6 +7,9 @@ import type { OpenMap } from "../model/open-map";
 export const MAP_CARD =
   "absolute inset-x-0 bottom-0 z-20 rounded-t-[22px] bg-white px-4 shadow-dialog outline-none lg:inset-x-auto lg:top-(--y) lg:bottom-auto lg:left-(--x) lg:rounded-2xl lg:p-4 lg:shadow-menu";
 
+/** 넓은 화면에서 핀을 끄는 동안 카드가 핀을 가리지 않게 숨긴다. 없애면 초점을 잃는다. */
+export const HIDDEN_CARD = "lg:pointer-events-none lg:opacity-0";
+
 /** 카드가 핀을 따라다니게 하고, 처음 뜰 때 초점을 옮긴다. */
 export function useMapCard(on: OpenMap, { latitude, longitude }: Point) {
   const card = useRef<HTMLElement>(null);

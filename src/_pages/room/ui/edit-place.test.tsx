@@ -9,10 +9,14 @@ import { OpenRoom } from "./open-room";
 
 /** 지도 대신 핀 이름과 태그만 적는다. 지도는 room-map의 테스트에서 본다. */
 vi.mock("@/widgets/room-map", () => ({
-  RoomMap: ({ places, onEdit }: ComponentProps<typeof RoomMap>) => (
+  RoomMap: ({ places, onEdit, onMovePin }: ComponentProps<typeof RoomMap>) => (
     <>
       <p>{`핀: ${places.map(({ name, tagId }) => `${name} ${tagId}`).join(", ")}`}</p>
       <button onClick={() => onEdit(places[0])}>핀에서 고치기</button>
+      <p>{`자리: ${places[0]?.latitude}, ${places[0]?.longitude}`}</p>
+      {[34, 35].map((latitude) => (
+        <button key={latitude} onClick={() => onMovePin(places[0], { latitude, longitude: 127 })}>{`핀을 ${latitude}로 끌기`}</button>
+      ))}
     </>
   ),
 }));
@@ -142,5 +146,41 @@ test("골라 보던 폴더에서 카드가 빠져나가면 초점이 옆 카드�
   await press("기본 폴더로 옮기기");
   expect(cards()).toEqual(["감천마을명소"]);
   expect(screen.getByRole("button", { name: "감천마을 메뉴" })).toHaveFocus();
-  await waitFor(() => expect(toast()).toHaveTextContent("태종대를 ‘기본’ 폴더로 옮겼어요"));
+  await waitFor(() => expect(toast()).toHaveTextContent("태종대를 기본 폴더로 옮겼어요"));
+});
+
+test("핀을 끌면 위도와 경도를 함께 보내고, 기다리지 않고 그 자리에 보인다", async () => {
+  const view = render(room());
+  accept({ id: 1, version: 2, skippedFields: [] });
+  await press("핀을 34로 끌기");
+  expect(screen.getByText("자리: 34, 127")).toBeInTheDocument();
+  expect(calls()).toEqual(["PATCH /api/rooms/7/places/1"]);
+  expect(sentBody()).toEqual({ latitude: 34, longitude: 127 });
+  await waitFor(() => expect(toast()).toHaveTextContent("태종대 핀을 옮겼어요"));
+  view.rerender(room({ version: 3 })); // 그 뒤에 다른 사람이 되돌려 놓았다
+  expect(screen.getByText("자리: 33, 126")).toBeInTheDocument();
+});
+
+test("핀을 옮기지 못하면 전 자리로 돌아가고, 다시 하기로 옮길 수 있다", async () => {
+  render(room());
+  refuse(500, "INTERNAL_ERROR");
+  await press("핀을 34로 끌기");
+  await waitFor(() => expect(toast()).toHaveTextContent("핀을 옮기지 못했어요"));
+  expect(screen.getByText("자리: 33, 126")).toBeInTheDocument();
+  accept({ id: 1, version: 2, skippedFields: [] });
+  await press("다시 하기");
+  expect(screen.getByText("자리: 34, 127")).toBeInTheDocument();
+});
+
+test("앞의 저장이 실패해도 그사이 또 옮긴 자리를 지키고, 옛 자리로 다시 하기를 띄우지 않는다", async () => {
+  render(room());
+  const { promise, resolve } = Promise.withResolvers<Response>();
+  server.mockReturnValueOnce(promise);
+  await press("핀을 34로 끌기");
+  await press("핀을 35로 끌기");
+  accept({ id: 1, version: 2, skippedFields: [] });
+  await act(async () => resolve(Response.json({ success: false, data: null, error: { code: "INTERNAL_ERROR", message: "" } }, { status: 500 })));
+  await waitFor(() => expect(toast()).toHaveTextContent("태종대 핀을 옮겼어요"));
+  expect(screen.getByText("자리: 35, 127")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "다시 하기" })).not.toBeInTheDocument();
 });
