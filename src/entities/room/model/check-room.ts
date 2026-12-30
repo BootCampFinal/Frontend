@@ -10,7 +10,7 @@ const MAX_DAYS = 30;
 export const isTooLong = ({ startDate, endDate }: Period) =>
   startDate !== null && endDate !== null && countDays(startDate, endDate) > MAX_DAYS;
 
-/** 규칙은 Docs의 F-ROOM-01과 API-08을 따른다 (T-07~T-13). */
+/** 만들 때와 고칠 때가 같다. 규칙은 Docs의 F-ROOM-01과 API-08을 따른다 (T-07~T-13). */
 export function checkRoom(values: RoomValues): RoomErrors {
   const errors: RoomErrors = {};
   const name = values.name.trim();
