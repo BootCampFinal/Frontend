@@ -18,6 +18,8 @@ type Props = {
   planItems: PlanItem[];
   editable: boolean;
   onClose: () => void;
+  /** 이름과 설명, 태그를 고치는 창을 연다. */
+  onEdit: (place: Place) => void;
   /** 목록에서 이곳을 보러 간다. */
   onShowInList: () => void;
   onToast: (toast?: ToastContent) => void;
@@ -26,13 +28,12 @@ type Props = {
 
 /** 누른 핀의 이름과 설명. 넓은 화면은 핀 옆에, 좁은 화면은 아래에 뜬다. */
 export function PinCard(props: Props) {
-  const { on, roomId, place, tag, stops, dates, planItems, editable, onClose, onShowInList, onToast, onChanged } = props;
+  const { on, roomId, place, tag, stops, dates, planItems, editable, onClose, onEdit, onShowInList, onToast, onChanged } = props;
   const card = useMapCard(on, place);
   const [adding, setAdding] = useState(false);
   // 여러 날에 담았으면 어느 날의 시각인지 알 수 없어 보이지 않는다. 일정에서 본다
   const time = stops.length === 1 && planItems.find(({ placeId, dayNumber }) => placeId === place.id && dayNumber === stops[0].day)?.startTime;
 
-  // 한계: 「고치기」는 후보지 고치기 이슈에서 버튼 줄에 넣는다.
   return (
     <>
       <section
@@ -78,7 +79,7 @@ export function PinCard(props: Props) {
             {place.description}
           </p>
         )}
-        <div className="mt-7 flex gap-[9px] empty:hidden lg:mt-2.5 lg:gap-2">
+        <div className="mt-7 flex flex-wrap gap-[9px] empty:hidden lg:mt-2.5 lg:gap-2">
           {stops.length > 0 && (
             <PrimaryButton onClick={onShowInList} className="h-13 flex-1 lg:h-11">
               일정에서 보기
@@ -98,6 +99,11 @@ export function PinCard(props: Props) {
             >
               후보지에서 보기
             </button>
+          )}
+          {editable && (
+            <PrimaryButton tone="outline" onClick={() => onEdit(place)} className="h-13 lg:h-11">
+              고치기
+            </PrimaryButton>
           )}
         </div>
       </section>

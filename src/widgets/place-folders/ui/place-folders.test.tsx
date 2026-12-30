@@ -13,6 +13,8 @@ const onToast = vi.fn();
 const onFound = vi.fn();
 const onPin = vi.fn();
 const onDelete = vi.fn();
+const onEdit = vi.fn();
+const onMove = vi.fn();
 const onDeleteFolder = vi.fn();
 
 beforeEach(() => {
@@ -21,11 +23,14 @@ beforeEach(() => {
   onToast.mockReset();
   onFound.mockReset();
   onPin.mockReset();
+  onEdit.mockReset();
+  onMove.mockReset();
+  onDelete.mockReset();
   localStorage.clear();
   vi.stubGlobal("fetch", server);
 });
 
-const basic: Folder = { id: 11, name: "기본 폴더", isDefault: true };
+const basic: Folder = { id: 11, name: "기본", isDefault: true };
 const sea: Folder = { id: 12, name: "바다", isDefault: false };
 const tags: Tag[] = [
   { id: 21, name: "명소", code: "SIGHT" },
@@ -125,7 +130,7 @@ test("고른 폴더를 회의실마다 기억하고, 그 폴더가 지워졌으�
   await type("협재");
   expect(await screen.findByRole("combobox")).toHaveDisplayValue("바다");
   second.rerender(<PlaceSearch roomId={7} folders={[basic]} places={[]} onBack={vi.fn()} onPin={onPin} onFound={onFound} onChanged={onChanged} />);
-  expect(screen.getByRole("combobox")).toHaveDisplayValue("기본 폴더");
+  expect(screen.getByRole("combobox")).toHaveDisplayValue("기본");
 });
 
 test("15개가 넘으면 더 보고, 더 보기가 실패해도 앞의 결과는 남는다", async () => {
@@ -187,7 +192,7 @@ test("t76 띄어쓰기와 기호만 적으면 찾지 않고, 지우면 결과도
 const places = [place(1, "협재해수욕장", 12), place(2, "새별오름", 11, 26)];
 
 function openList(changed: Partial<Parameters<typeof PlaceList>[0]> = {}) {
-  const props = { roomId: 7, folders: [basic, sea], tags, places, allPlaces: places, dates: [], planItems: [], editable: true, backFromSearch: false, onSearch: vi.fn(), pinning: false, onPin, pinButton: null, onDelete, onDeleteFolder, onToast, onChanged };
+  const props = { roomId: 7, folders: [basic, sea], tags, places, allPlaces: places, dates: [], planItems: [], editable: true, backFromSearch: false, onSearch: vi.fn(), pinning: false, onPin, pinButton: null, onEdit, onMove, onDelete, onDeleteFolder, onToast, onChanged };
   return render(<PlaceList {...props} {...changed} />);
 }
 const cards = () => screen.queryAllByRole("listitem").map((card) => card.textContent);
@@ -225,7 +230,7 @@ test("폴더를 만들면 그 폴더가 골라진다", async () => {
   expect(sentBody()).toEqual({ name: "바다" });
   expect(onChanged).toHaveBeenCalledOnce();
   rerender(
-    <PlaceList roomId={7} folders={[basic, sea]} tags={tags} places={places} allPlaces={places} dates={[]} planItems={[]} editable backFromSearch={false} onSearch={vi.fn()} pinning={false} onPin={onPin} pinButton={null} onDelete={onDelete} onDeleteFolder={onDeleteFolder} onToast={onToast} onChanged={onChanged} />,
+    <PlaceList roomId={7} folders={[basic, sea]} tags={tags} places={places} allPlaces={places} dates={[]} planItems={[]} editable backFromSearch={false} onSearch={vi.fn()} pinning={false} onPin={onPin} pinButton={null} onEdit={onEdit} onMove={onMove} onDelete={onDelete} onDeleteFolder={onDeleteFolder} onToast={onToast} onChanged={onChanged} />,
   );
   expect(screen.getByRole("button", { name: "바다", pressed: true })).toBeInTheDocument();
 });
@@ -333,7 +338,7 @@ test("보기만 하는 사람은 폴더를 골라 볼 수만 있다", async () =
   await userEvent.click(screen.getByRole("button", { name: "바다" }));
   await userEvent.click(screen.getByRole("button", { name: "바다" }));
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-  expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual(["전체", "바다"]);
+  expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual(["전체", "바다", "협재해수욕장"]);
 });
 
 test("보이는 결과를 지도에 넘기고, 화면을 닫으면 비운다", async () => {
@@ -352,4 +357,87 @@ test("결과가 없으면 지도에 아무것도 넘기지 않는다", async () 
   await screen.findAllByText("검색 결과가 없습니다");
   unmount();
   expect(onFound).not.toHaveBeenCalled();
+});
+
+const open = (name: string) => userEvent.click(screen.getByRole("button", { name }));
+const inDialog = () => within(screen.getByRole("dialog"));
+
+test("카드를 누르면 주소와 설명, 담은 날과 폴더, 담은 사람이 보인다", async () => {
+  const seen = { ...places[0], description: "해 질 때쯤 가면 좋대요" };
+  openList({ places: [seen, places[1]], allPlaces: [seen, places[1]], dates, planItems: [planItem(41, 1, 2)] });
+  await open("협재해수욕장");
+  const dialog = screen.getByRole("dialog", { name: "협재해수욕장" });
+  for (const text of ["제주시 애월읍", "명소", "2일차", "바다 폴더", "해 질 때쯤 가면 좋대요", "영희 님이 담았어요"]) {
+    expect(within(dialog).getByText(text)).toBeInTheDocument();
+  }
+  await userEvent.click(inDialog().getByRole("button", { name: "닫기" }));
+  await open("새별오름");
+  expect(inDialog().getByText("아직 적은 설명이 없어요")).toBeInTheDocument();
+  expect(inDialog().getByText("기본 폴더")).toBeInTheDocument();
+});
+
+test("보기만 하는 사람은 자세히 볼 수만 있고 고칠 수 없다", async () => {
+  openList({ editable: false });
+  await open("협재해수욕장");
+  expect(inDialog().getAllByRole("button").map((button) => button.textContent || button.ariaLabel)).toEqual(["닫기"]);
+});
+
+test("자세히 보다가 날짜에 담거나 고치거나 지울 수 있다", async () => {
+  openList({ dates });
+  await open("협재해수욕장");
+  await userEvent.click(inDialog().getByRole("button", { name: "고치기" }));
+  expect(onEdit).toHaveBeenCalledExactlyOnceWith(places[0]);
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  await open("협재해수욕장");
+  await userEvent.click(inDialog().getByRole("button", { name: "지우기" }));
+  expect(onDelete).toHaveBeenCalledExactlyOnceWith(places[0]);
+  await open("협재해수욕장");
+  await userEvent.click(inDialog().getByRole("button", { name: "날짜에 담기" }));
+  expect(screen.getByRole("dialog", { name: "어느 날에 담을까요?" })).toBeInTheDocument();
+});
+
+test("메뉴의 「고치기」로도 고치는 창을 연다", async () => {
+  openList();
+  await open("협재해수욕장 메뉴");
+  await userEvent.click(inDialog().getByRole("button", { name: "고치기" }));
+  expect(onEdit).toHaveBeenCalledExactlyOnceWith(places[0]);
+});
+
+const food: Folder = { id: 13, name: "먹을 곳", isDefault: false };
+async function openMoving(changed: Parameters<typeof openList>[0] = {}) {
+  const view = openList({ folders: [basic, sea, food], ...changed });
+  await open("새별오름 메뉴");
+  await userEvent.click(inDialog().getByRole("button", { name: "다른 폴더로 옮기기" }));
+  return view;
+}
+
+test("메뉴에서 폴더를 골라 옮긴다. 지금 있는 폴더를 고르면 닫기만 한다", async () => {
+  await openMoving();
+  const dialog = screen.getByRole("dialog", { name: "어느 폴더로 옮길까요?" });
+  expect(rows(dialog)).toEqual(["기본 폴더1곳 · 지금 여기 있어요", "바다1곳", "먹을 곳0곳"]);
+  expect(inDialog().getByRole("button", { name: "바다로 옮기기" })).toBeInTheDocument();
+  await userEvent.click(inDialog().getByRole("radio", { name: /기본 폴더/ }));
+  await userEvent.click(inDialog().getByRole("button", { name: "기본 폴더에 두기" }));
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(onMove).not.toHaveBeenCalled();
+  await open("새별오름 메뉴");
+  await userEvent.click(inDialog().getByRole("button", { name: "다른 폴더로 옮기기" }));
+  await userEvent.click(inDialog().getByRole("radio", { name: /먹을 곳/ }));
+  await userEvent.click(inDialog().getByRole("button", { name: "먹을 곳으로 옮기기" }));
+  expect(onMove).toHaveBeenCalledExactlyOnceWith(places[1], food);
+});
+
+test("옮기다가 새 폴더를 만들면 그 폴더가 골라진 채 돌아온다", async () => {
+  const view = await openMoving({ folders: [basic, sea] });
+  await userEvent.click(inDialog().getByRole("button", { name: "새 폴더 만들기" }));
+  accept({ id: 13, version: 2 });
+  await userEvent.type(inDialog().getByRole("textbox", { name: "폴더 이름" }), "먹을 곳{Enter}");
+  expect(await screen.findByRole("dialog", { name: "어느 폴더로 옮길까요?" })).toBeInTheDocument();
+  expect(inDialog().getByRole("button", { name: "옮기기" })).toBeDisabled(); // 새 폴더가 들어오기 전에 다른 폴더로 옮기지 않는다
+  view.rerender(
+    <PlaceList roomId={7} folders={[basic, sea, food]} tags={tags} places={places} allPlaces={places} dates={[]} planItems={[]} editable backFromSearch={false} onSearch={vi.fn()} pinning={false} onPin={onPin} pinButton={null} onEdit={onEdit} onMove={onMove} onDelete={onDelete} onDeleteFolder={onDeleteFolder} onToast={onToast} onChanged={onChanged} />,
+  );
+  await userEvent.click(inDialog().getByRole("button", { name: "먹을 곳으로 옮기기" }));
+  expect(onMove).toHaveBeenCalledExactlyOnceWith(places[1], food);
+  expect(screen.getByRole("button", { name: "전체", pressed: true })).toBeInTheDocument();
 });
