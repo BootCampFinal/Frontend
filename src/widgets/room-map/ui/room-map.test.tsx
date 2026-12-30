@@ -51,6 +51,7 @@ function fakeMaps() {
   class CustomOverlay {
     setZIndex = (zIndex: number) => (this.options.content.style.zIndex = `${zIndex}`);
     constructor(readonly options: { content: HTMLElement }) {}
+    setPosition = ({ latitude, longitude }: LatLng) => (this.options.content.dataset.at = `${latitude} ${longitude}`);
     setMap = (map: Map | null) => (map ? map.box.append(this.options.content) : this.options.content.remove());
     setVisible = (visible: boolean) => {
       this.options.content.hidden = !visible;
@@ -106,7 +107,7 @@ const result = (id: number) => ({ publicPlaceId: id + 100, name: `장소${id}`, 
 
 type Props = ComponentProps<typeof RoomMap>;
 const base: Props = { tags, places: [place(1), place(2), place(3)], planItems: [item(1, 1), item(2, 2)], day: 1, found: [], roomId: 7, editable: true,
-  dates: ["2027-01-22", "2027-01-23"], filter: SHOW_ALL, onFilter: vi.fn(), onChoose: vi.fn(), onEdit: vi.fn(), onShowInList: vi.fn(), pinning: false, tagDialog: () => null, onPinned: vi.fn(), onStopPin: vi.fn(), onToast: vi.fn(), onChanged: vi.fn() };
+  dates: ["2027-01-22", "2027-01-23"], filter: SHOW_ALL, onFilter: vi.fn(), onChoose: vi.fn(), onEdit: vi.fn(), onMovePin: vi.fn(), onShowInList: vi.fn(), pinning: false, tagDialog: () => null, onPinned: vi.fn(), onStopPin: vi.fn(), onToast: vi.fn(), onChanged: vi.fn() };
 
 async function open(changed: Partial<Props> = {}) {
   const view = render(<RoomMap {...base} {...changed} />);
@@ -461,4 +462,65 @@ test("찍은 핀에서 새 태그를 만들면 그 태그로 넣고, 적던 이�
   accept({ id: 31, version: 2 });
   await press("후보지에 넣기");
   expect(sentBody()).toMatchObject({ name: "빵집", tagId: 9 });
+});
+
+/** 담은 곳의 핀을 끈다. 핀 끝은 늘 (300, 400)에 있다. */
+function dragPin(name: RegExp, moves: [number, number][], end = "pointerup") {
+  const pin = screen.getByRole("button", { name });
+  pin.setPointerCapture = vi.fn();
+  const point = (type: string, [clientX, clientY]: [number, number]) => fireEvent(pin, new MouseEvent(type, { bubbles: true, clientX, clientY }));
+  point("pointerdown", [10, 10]);
+  moves.forEach((to) => point("pointermove", to));
+  return () => point(end, moves.at(-1)!);
+}
+
+test("누른 핀을 끌면 원래 자리에 흐린 핀이 남고, 놓은 자리의 위도와 경도를 넘긴다", async () => {
+  vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(800);
+  const onMovePin = vi.fn();
+  await openPage({ onMovePin });
+  await press(/^장소3/);
+  expect(card("장소3")).toHaveTextContent("핀을 끌면 위치를 고칠 수 있어요.");
+  const drop = dragPin(/^장소3/, [[40, 60]]);
+  const ghosts = () => document.querySelectorAll("[data-pin='3'] [aria-hidden] [role=img]");
+  expect(ghosts()).toHaveLength(1);
+  expect(card("장소3")).toHaveClass("lg:opacity-0"); // 끄는 핀을 가리지 않는다
+  expect(onMovePin).not.toHaveBeenCalled();
+  drop();
+  expect(onMovePin).toHaveBeenCalledExactlyOnceWith(base.places[2], { latitude: 450, longitude: 330 });
+  expect(ghosts()).toHaveLength(0);
+  expect(card("장소3")).not.toHaveClass("lg:opacity-0");
+});
+
+test("핀이 옮겨져도 핀을 떼지 않아 초점이 그대로다", async () => {
+  const view = await open({ chosen: 3 });
+  const pin = screen.getByRole("button", { name: /^장소3/ });
+  pin.focus();
+  view.change({ places: [place(1), place(2), { ...place(3), latitude: 33.9 }] });
+  expect(pin).toHaveFocus();
+  expect(pin.closest<HTMLElement>("[data-at]")!.dataset.at).toBe("33.9 126.5");
+});
+
+test.each<[string, Partial<Props>, [number, number][], string?]>([
+  ["누르지 않은 핀", { chosen: 2 }, [[40, 60]]],
+  ["보기만 하는 사람", { chosen: 3, editable: false }, [[40, 60]]],
+  ["누르기만 했을 때", { chosen: 3 }, [[12, 11]]],
+  ["끌다가 끊겼을 때", { chosen: 3 }, [[40, 60]], "pointercancel"],
+])("핀이 움직이지 않는다: %s", async (_, changed, moves, end) => {
+  const onMovePin = vi.fn();
+  await open({ ...changed, onMovePin });
+  dragPin(/^장소3/, moves, end)();
+  expect(onMovePin).not.toHaveBeenCalled();
+});
+
+test("끄는 사이 다른 사람이 지웠다가 되돌려도 카드가 숨은 채로 남지 않는다", async () => {
+  const view = await open({ chosen: 3 });
+  dragPin(/^장소3/, [[40, 60]]);
+  view.change({ places: [place(1), place(2)] });
+  view.change({});
+  expect(card("장소3")).not.toHaveClass("lg:opacity-0");
+});
+
+test("보기만 하는 사람의 핀 카드에는 끌 수 있다는 안내가 없다", async () => {
+  await open({ chosen: 3, editable: false });
+  expect(card("장소3")).not.toHaveTextContent("핀을 끌면");
 });

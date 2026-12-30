@@ -6,7 +6,7 @@ import type { Point } from "../model/map-focus";
 import type { OpenMap } from "../model/open-map";
 import { MapFilters } from "./map-filters";
 import { PlacedPin } from "./placed-pin";
-import { MAP_CARD, useMapCard } from "./use-map-card";
+import { HIDDEN_CARD, MAP_CARD, useMapCard } from "./use-map-card";
 
 type Props = {
   on: OpenMap;
@@ -93,8 +93,7 @@ function PinFormCard({ on, dragging, ...form }: CardProps) {
       ref={card}
       tabIndex={-1}
       aria-label="찍은 곳 넣기"
-      // 넓은 화면에서는 끄는 동안 카드가 핀을 가리지 않게 숨긴다. 없애면 적던 칸의 초점을 잃는다
-      className={`${MAP_CARD} max-h-full overflow-y-auto pt-[31px] pb-[34px] lg:max-h-[calc(100%-24px)] lg:w-[296px] ${dragging ? "lg:pointer-events-none lg:opacity-0" : ""}`}
+      className={`${MAP_CARD} max-h-full overflow-y-auto pt-[31px] pb-[34px] lg:max-h-[calc(100%-24px)] lg:w-[296px] ${dragging ? HIDDEN_CARD : ""}`}
     >
       <span className="absolute top-[11.5px] left-1/2 h-[5px] w-[38px] -translate-x-1/2 rounded-full bg-line lg:hidden" />
       <PinForm {...form} />

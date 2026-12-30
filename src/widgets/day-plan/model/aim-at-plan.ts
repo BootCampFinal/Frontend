@@ -16,7 +16,7 @@ export const aimAtPlan: CollisionDetection = ({ active, droppableContainers, poi
   if (!pointerCoordinates) return [];
   const { x, y } = pointerCoordinates;
   const zones = droppableContainers.flatMap(({ id, node, data }) =>
-    node.current ? [{ id, node: node.current, rect: node.current.getBoundingClientRect(), ...(data.current as DropZone) }] : [],
+    node.current && data.current && "dayNumber" in data.current ? [{ id, node: node.current, rect: node.current.getBoundingClientRect(), ...(data.current as DropZone) }] : [],
   );
   const bottom = zones.find(({ atBottom, rect }) => atBottom && holds(rect, x, y));
   if (bottom) return [{ id: bottom.id, data: { dayNumber: null, beforeItemId: null, atBottom: true } satisfies Aim }];
@@ -36,7 +36,10 @@ export const aimAtPlan: CollisionDetection = ({ active, droppableContainers, poi
 };
 
 /** `aimAtPlan`이 찾은 자리. 일정 밖이면 없다. */
-export const aimOf = ({ collisions }: { collisions: Collision[] | null }) => collisions?.[0]?.data as Aim | undefined;
+export const aimOf = ({ collisions }: { collisions: Collision[] | null }) => {
+  const data = collisions?.[0]?.data;
+  return data && "dayNumber" in data ? (data as Aim) : undefined;
+};
 
 /** 끄는 동안 일정만 저절로 위아래로 움직인다. */
 export const PLAN_SCROLL: AutoScrollOptions = {

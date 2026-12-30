@@ -6,7 +6,7 @@ import { AddToPlanDialog } from "@/features/add-to-plan";
 import { PrimaryButton, type ToastContent } from "@/shared/ui";
 import type { OpenMap } from "../model/open-map";
 import type { Stop } from "../model/room-pins";
-import { MAP_CARD, useMapCard } from "./use-map-card";
+import { HIDDEN_CARD, MAP_CARD, useMapCard } from "./use-map-card";
 
 type Props = {
   on: OpenMap;
@@ -17,6 +17,8 @@ type Props = {
   dates: string[];
   planItems: PlanItem[];
   editable: boolean;
+  /** 핀을 끄는 중이다. */
+  dragging: boolean;
   onClose: () => void;
   /** 이름과 설명, 태그를 고치는 창을 연다. */
   onEdit: (place: Place) => void;
@@ -28,7 +30,7 @@ type Props = {
 
 /** 누른 핀의 이름과 설명. 넓은 화면은 핀 옆에, 좁은 화면은 아래에 뜬다. */
 export function PinCard(props: Props) {
-  const { on, roomId, place, tag, stops, dates, planItems, editable, onClose, onEdit, onShowInList, onToast, onChanged } = props;
+  const { on, roomId, place, tag, stops, dates, planItems, editable, dragging, onClose, onEdit, onShowInList, onToast, onChanged } = props;
   const card = useMapCard(on, place);
   const [adding, setAdding] = useState(false);
   // 여러 날에 담았으면 어느 날의 시각인지 알 수 없어 보이지 않는다. 일정에서 본다
@@ -43,7 +45,7 @@ export function PinCard(props: Props) {
         onKeyDown={(event) => {
           if (event.key === "Escape") onClose();
         }}
-        className={`${MAP_CARD} pt-8 pb-8 lg:w-[300px]`}
+        className={`${MAP_CARD} pt-8 pb-8 lg:w-[300px] ${dragging ? HIDDEN_CARD : ""}`}
       >
         <span className="absolute top-[11.5px] left-1/2 h-[5px] w-[38px] -translate-x-1/2 rounded-full bg-line lg:hidden" />
         <div className="flex items-start justify-between gap-2">
@@ -79,6 +81,7 @@ export function PinCard(props: Props) {
             {place.description}
           </p>
         )}
+        {editable && <p className="mt-[13px] text-body break-keep text-ink-soft lg:mt-2.5 lg:text-label">핀을 끌면 위치를 고칠 수 있어요.</p>}
         <div className="mt-7 flex flex-wrap gap-[9px] empty:hidden lg:mt-2.5 lg:gap-2">
           {stops.length > 0 && (
             <PrimaryButton onClick={onShowInList} className="h-13 flex-1 lg:h-11">

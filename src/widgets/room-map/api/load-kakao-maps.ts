@@ -18,6 +18,7 @@ export type KakaoMap = {
 
 export type Overlay = {
   setMap(map: KakaoMap | null): void;
+  setPosition(position: LatLng): void;
   setVisible(visible: boolean): void;
   setZIndex(zIndex: number): void;
 };
