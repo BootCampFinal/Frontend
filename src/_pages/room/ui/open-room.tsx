@@ -24,7 +24,7 @@ type Props = { state: RoomState; justCreated: boolean; onReload: () => void };
 
 /** 불러온 회의실. 넓은 화면은 세 칸을 나란히, 좁은 화면은 하나씩 보여 준다. */
 export function OpenRoom({ state, justCreated, onReload }: Props) {
-  const { room, tags, members, myMemberId, editRequests } = state;
+  const { room, tags, members, myMemberId, editRequests, myEditRequest } = state;
   const editable = canEdit(state);
   const owner = members.find(({ role }) => role === "OWNER");
   // 방장이 만든 직후의 주소를 그대로 보내면 다른 일행도 연다
@@ -41,7 +41,7 @@ export function OpenRoom({ state, justCreated, onReload }: Props) {
   const { onToast } = notices;
   const [saveStatus, setSaveStatus] = useState<SaveStatus>("idle");
   const [roomStatus, setRoomStatus] = useState<SaveStatus>("idle"); // 이름과 설명
-  const asking = useRequestEdit({ roomId: room.id, editable, owner: owner?.nickname, onToast });
+  const asking = useRequestEdit({ roomId: room.id, editable, mine: myEditRequest, owner: owner?.nickname, onToast });
   const dates = tripDates(room);
   const { state: kept, deleting: deletingFolder, remove: removeFolder } = useDeleteFolder({ state, onToast, onChanged: onReload });
   const { places, planItems, deleting, remove } = useDeletePlace({ state: kept, onToast, onChanged: onReload });
