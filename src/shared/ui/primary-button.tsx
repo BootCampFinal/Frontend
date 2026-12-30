@@ -12,13 +12,14 @@ const navy = `${shape} bg-navy text-white hover:brightness-125`;
 const soft = `${shape} bg-navy-soft text-navy hover:brightness-95`;
 const BUTTONS = {
   navy,
+  soft,
   outline: `${shape} border border-line bg-white text-ink hover:bg-tile`,
   danger: `${shape} bg-danger-soft text-danger hover:brightness-95`,
 };
 
 type ButtonProps = Omit<ComponentProps<"button">, "children"> & Shown & { tone?: keyof typeof BUTTONS };
 
-/** 네이비 버튼. 높이와 너비는 쓰는 곳에서 정한다. outline은 그 옆에 놓는 흰 버튼, danger는 지우거나 빼는 버튼이다. */
+/** 네이비 버튼. 높이와 너비는 쓰는 곳에서 정한다. outline은 그 옆에 놓는 흰 버튼, soft는 연한 버튼, danger는 지우거나 빼는 버튼이다. */
 export function PrimaryButton({ icon, tone = "navy", className = "", children, ...button }: ButtonProps) {
   return (
     <button

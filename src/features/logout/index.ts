@@ -1,1 +1,1 @@
-export { logout } from "./api/logout";
+export { LogoutDialog } from "./ui/logout-dialog";
