@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { memberColor, type RoomState } from "@/entities/room";
+import { useMemberColor, type RoomState } from "@/entities/room";
 import { PrimaryButton, WarningBox } from "@/shared/ui";
 import type { Change } from "../api/fetch-changes";
 import { changedWhen } from "../model/changed-when";
@@ -130,12 +130,13 @@ function groupByDay(changes: Change[], now: Date) {
 /** `index`는 일행 목록에서의 차례다. 나간 사람은 -1이고 회색이다. */
 function Row({ change, when, index }: { change: Change; when: string; index: number }) {
   const { did, detail } = describeChange(change);
+  const colorOf = useMemberColor();
   return (
     <li className="flex gap-[11px] border-b border-line py-[13px]">
       <span
         aria-hidden="true"
         className={`flex size-8 shrink-0 items-center justify-center rounded-full border-2 border-white text-caption font-bold text-navy ${index < 0 ? "bg-line" : ""}`}
-        style={index < 0 ? undefined : { backgroundColor: memberColor(index) }}
+        style={index < 0 ? undefined : colorOf(index)}
       >
         {[...change.nickname][0]}
       </span>
