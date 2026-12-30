@@ -50,8 +50,13 @@ export type KakaoMaps = {
 declare global {
   interface Window {
     kakao?: { maps: KakaoMaps };
+    /** 카카오맵이 옛 이름으로도 남겨 두는 같은 지도 */
+    daum?: unknown;
   }
 }
+
+/** 답이 없으면 이만큼 기다린 뒤 실패로 본다. */
+const PATIENCE = 10_000;
 
 let loading: Promise<KakaoMaps> | undefined;
 
@@ -71,15 +76,24 @@ function addScript() {
 
     const script = document.createElement("script");
     const fail = () => {
+      clearTimeout(timer);
+      script.onload = script.onerror = null; // 빼도 요청은 이어져서, 뒤늦게 끝나면 새로 받은 지도를 지운다
       script.remove();
+      // 받다 만 상태가 남아 있으면 스크립트를 다시 넣어도 이어서 받지 않는다
+      delete window.kakao;
+      delete window.daum;
       reject(new Error("카카오맵을 불러오지 못했습니다."));
     };
+    const timer = setTimeout(fail, PATIENCE);
     script.src = `https://dapi.kakao.com/v2/maps/sdk.js?${new URLSearchParams({ appkey: key, autoload: "false" })}`;
     script.onerror = fail;
     script.onload = () => {
       const maps = window.kakao?.maps;
-      if (maps) maps.load(() => resolve(maps));
-      else fail();
+      if (!maps) return fail();
+      maps.load(() => {
+        clearTimeout(timer);
+        resolve(maps);
+      });
     };
     document.head.append(script);
   });
