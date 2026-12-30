@@ -1,5 +1,6 @@
 import type { KakaoMaps, LatLng } from "../api/load-kakao-maps";
-import type { Point } from "./map-focus";
+import { areaOf, type Point } from "./map-focus";
+import { searchView } from "./search-view";
 
 /** 한 곳만 보일 때 너무 가까이 가지 않게 한다. 숫자가 클수록 멀다. */
 const CLOSEST = 5;
@@ -19,16 +20,20 @@ export function openMap(maps: KakaoMaps, box: HTMLElement) {
     map.relayout();
     map.setCenter(center);
     if (!waiting) return;
-
-    const bounds = new maps.LatLngBounds();
-    waiting.forEach(({ latitude, longitude }) => bounds.extend(new maps.LatLng(latitude, longitude)));
+    fit(waiting);
     waiting = undefined;
+  }
+
+  function fit(points: Point[]) {
+    const bounds = new maps.LatLngBounds();
+    points.forEach(({ latitude, longitude }) => bounds.extend(new maps.LatLng(latitude, longitude)));
     map.setBounds(bounds, 150, 60, 60, 60); // 위에는 골라 보기 줄이 있고, 핀은 좌표에서 위로 솟아 있다
     if (map.getLevel() < CLOSEST) map.setLevel(CLOSEST);
   }
 
   const watcher = new ResizeObserver(settle);
   watcher.observe(box);
+  const search = searchView(maps, map, fit);
 
   return {
     maps,
@@ -37,6 +42,13 @@ export function openMap(maps: KakaoMaps, box: HTMLElement) {
     show(points: Point[]) {
       waiting = points;
       settle();
+    },
+    search,
+    /** 장소를 찾을 때 기준이 되는 범위. 지도를 아직 펴 보지 않았으면 펼 때 보일 곳들이다. */
+    searchArea: () => (waiting ? areaOf(waiting) : search.base()),
+    /** 찾은 곳이 보이게 한다. 칸이 숨어 있으면 보던 자리에 둔다. */
+    reveal(points: Point[]) {
+      if (box.clientWidth) search.reveal(points);
     },
     size: () => ({ width: box.clientWidth, height: box.clientHeight }),
     /** 지도 칸의 왼쪽 위에서 잰 자리 */

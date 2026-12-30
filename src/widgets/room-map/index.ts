@@ -1,1 +1,1 @@
-export { RoomMap } from "./ui/room-map";
+export { RoomMap, type RoomMapHandle } from "./ui/room-map";

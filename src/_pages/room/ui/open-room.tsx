@@ -9,14 +9,13 @@ import { DeleteRoomDialog, PeriodDialog, RoomSettingsDialog } from "@/features/e
 import { EditPlaceDialog, useDeletePlace, useMovePlace } from "@/features/manage-place";
 import { TagDialog, useTags } from "@/features/manage-tag";
 import { RequestEditButton, useRequestEdit } from "@/features/request-edit";
-import type { FoundPlace } from "@/features/search-place";
 import { useUndo } from "@/features/undo";
 import { firstDay, tripDates, tripText, type SaveStatus } from "@/shared/lib";
 import { PrimaryButton, SaveSign, Toast } from "@/shared/ui";
 import { ChangeLog } from "@/widgets/change-log";
 import { DayPlan } from "@/widgets/day-plan";
-import { PlaceList, PlaceSearch } from "@/widgets/place-folders";
-import { RoomMap } from "@/widgets/room-map";
+import { PlaceList, PlaceSearch, type PlaceSearchHandle, type SearchResult } from "@/widgets/place-folders";
+import { RoomMap, type RoomMapHandle } from "@/widgets/room-map";
 import { CreatedDialog, InviteDialog, OnlineMembers } from "@/widgets/room-members";
 import { useDropPlace } from "../model/use-drop-place";
 import { CardDrag } from "./card-drag";
@@ -35,13 +34,15 @@ export function OpenRoom({ state: loaded, justCreated, onReload }: Props) {
   const [dialog, setDialog] = useState(justCreated && owner?.id === myMemberId ? "created" : "none");
   const [view, setView] = useState<View>("plan");
   const [search, setSearch] = useState<"never" | "open" | "closed">("never");
-  const [found, setFound] = useState<FoundPlace[]>([]);
+  const [found, setFound] = useState<SearchResult>({ places: [], followsMap: false });
   const [picked, setPicked] = useState<number>();
   const [wanted, setWanted] = useState(SHOW_ALL); // 골라 보는 날짜와 태그
   const [aim, setAim] = useState<{ placeId: number }>(); // 누른 핀. 다시 누르면 새 값이라 목록이 다시 따라간다
   const [pinning, setPinning] = useState(false); // 지도에 직접 핀을 찍는 중
   const [logOpen, setLogOpen] = useState(false); // 변경 기록
   const pinButton = useRef<HTMLButtonElement>(null);
+  const map = useRef<RoomMapHandle>(null);
+  const placeSearch = useRef<PlaceSearchHandle>(null);
   const { notices, undoing } = useUndo({ roomId: room.id, onChanged: onReload });
   const { onToast } = notices;
   const [saveStatus, setSaveStatus] = useState<SaveStatus>("idle");
@@ -237,11 +238,13 @@ export function OpenRoom({ state: loaded, justCreated, onReload }: Props) {
           >
             {searching ? (
               <PlaceSearch
+                ref={placeSearch}
                 roomId={room.id}
                 folders={kept.folders}
                 places={places}
                 onBack={() => setSearch("closed")}
                 onPin={startPin}
+                look={() => map.current?.searchArea()}
                 onFound={setFound}
                 onChanged={onReload}
               />
@@ -297,13 +300,15 @@ export function OpenRoom({ state: loaded, justCreated, onReload }: Props) {
 
           <section aria-label="지도" className={`min-w-0 flex-1 ${panel("map")}`}>
             <RoomMap
+              ref={map}
               roomId={room.id}
               tags={tags}
               places={places}
               planItems={planItems}
               dates={dates}
               day={day}
-              found={found}
+              found={found.places}
+              searching={searching}
               filter={wanted}
               chosen={aim?.placeId}
               editable={editable}
@@ -312,6 +317,7 @@ export function OpenRoom({ state: loaded, justCreated, onReload }: Props) {
               onEdit={setEditing}
               onMovePin={movePin}
               onShowInList={showInList}
+              onSearchHere={found.followsMap ? (area) => placeSearch.current?.searchHere(area) : undefined}
               pinning={pinning && editable}
               tagDialog={tagDialog}
               onPinned={(name) => {

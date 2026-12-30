@@ -1,29 +1,37 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
 import type { Folder, Place } from "@/entities/place";
-import { usePlaceSearch, type FoundPlace } from "@/features/search-place";
+import { usePlaceSearch, type Area, type FoundPlace } from "@/features/search-place";
 import { PrimaryButton, WarningBox } from "@/shared/ui";
 import { ResultCard } from "./result-card";
 
+/** 지도에 보일 결과. followsMap이면 지도를 옮겨 다시 찾을 수 있다. */
+export type SearchResult = { places: FoundPlace[]; followsMap: boolean };
+export type PlaceSearchHandle = { searchHere: (area: Area) => void };
+
 type Props = {
+  ref?: Ref<PlaceSearchHandle>;
   roomId: number;
   folders: Folder[];
   places: Place[];
   onBack: () => void;
   /** 찾는 대신 지도에 직접 핀을 찍으러 간다. */
   onPin: () => void;
+  /** 보고 있는 지도의 범위. 지도를 못 폈으면 없다. */
+  look: () => Area | undefined;
   /** 보이는 결과가 바뀌었다. 화면이 닫히면 빈 목록을 넘긴다. */
-  onFound: (places: FoundPlace[]) => void;
+  onFound: (result: SearchResult) => void;
   /** 후보지를 담았다. 회의실 상태를 다시 받아야 한다. */
   onChanged: () => void;
 };
 
 /** 장소를 찾아 폴더에 담는 화면. 넓은 화면은 후보지 칸에, 좁은 화면은 한 화면에 가득 보인다. */
-export function PlaceSearch({ roomId, folders, places, onBack, onPin, onFound, onChanged }: Props) {
+export function PlaceSearch({ ref, roomId, folders, places, onBack, onPin, look, onFound, onChanged }: Props) {
   const input = useRef<HTMLInputElement>(null);
-  const { text, type, more, retry, found, loading, failed } = usePlaceSearch(roomId);
+  const { text, type, searchHere, more, retry, found, followsMap, onlyNear, loading, failed } = usePlaceSearch(roomId, look);
+  useImperativeHandle(ref, () => ({ searchHere }));
   const memory = `mijeong.folder.${roomId}`; // 마지막에 고른 폴더를 회의실마다 기억한다
   const [folderId, setFolderId] = useState(() => Number(localStorage.getItem(memory)));
   // 기억한 폴더가 지워졌으면 기본 폴더에 담는다
@@ -33,9 +41,9 @@ export function PlaceSearch({ roomId, folders, places, onBack, onPin, onFound, o
   const shown = failed === "first" ? undefined : found?.items;
   useEffect(() => {
     if (!shown?.length) return; // 결과가 없을 때 빈 목록을 새로 넘기면 보던 지도가 움직인다
-    onFound(shown);
-    return () => onFound([]);
-  }, [shown, onFound]);
+    onFound({ places: shown, followsMap });
+    return () => onFound({ places: [], followsMap: false });
+  }, [shown, followsMap, onFound]);
 
   function pickFolder(id: number) {
     setFolderId(id);
@@ -43,7 +51,21 @@ export function PlaceSearch({ roomId, folders, places, onBack, onPin, onFound, o
   }
 
   let results = null;
-  if (failed === "first") {
+  if (onlyNear) {
+    results = (
+      <Nothing
+        image="yellow-ticket"
+        title="무엇을 찾을지 적어 주세요"
+        detail={
+          <>
+            ‘근처 커피숍’처럼 적으면
+            <br />
+            가까운 곳부터 찾아요.
+          </>
+        }
+      />
+    );
+  } else if (failed === "first") {
     results = (
       <Nothing image="coral-map" title="검색이 안 돼요" detail="잠시 뒤에 다시 눌러 주세요. 지도에 직접 핀을 찍어도 돼요.">
         <PrimaryButton icon="refresh" onClick={retry} className="mt-4 h-12">
@@ -170,6 +192,7 @@ export function PlaceSearch({ roomId, folders, places, onBack, onPin, onFound, o
           )}
         </form>
         <div role="status" className="sr-only">
+          {onlyNear && "무엇을 찾을지 적어 주세요"}
           {!loading && !failed && found && (found.items.length ? `${found.items.length}곳을 찾았어요` : "검색 결과가 없습니다")}
         </div>
         {results}
@@ -178,7 +201,7 @@ export function PlaceSearch({ roomId, folders, places, onBack, onPin, onFound, o
   );
 }
 
-type NothingProps = { image: string; title: string; detail?: string; children?: ReactNode };
+type NothingProps = { image: string; title: string; detail?: ReactNode; children?: ReactNode };
 
 function Nothing({ image, title, detail, children }: NothingProps) {
   return (
