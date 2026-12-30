@@ -1,12 +1,12 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { useState, type ComponentProps } from "react";
+import { createRef, useState, type ComponentProps } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { SHOW_ALL, type PlanFilter } from "@/entities/plan-item";
 import { accept, calls, refuse, sentBody, server } from "@/shared/lib/fake-server";
 import { loadKakaoMaps, type KakaoMaps } from "../api/load-kakao-maps";
 import { JEJU, type Point } from "../model/map-focus";
-import { RoomMap } from "./room-map";
+import { RoomMap, type RoomMapHandle } from "./room-map";
 
 vi.mock("../api/load-kakao-maps");
 
@@ -19,6 +19,12 @@ type Listener = (event?: { latLng: { getLat: () => number; getLng: () => number 
 const listeners = new Set<{ type: string; listener: Listener }>();
 const fire = (type: string, event?: Parameters<Listener>[0]) => listeners.forEach((each) => each.type === type && each.listener(event));
 const panBy = vi.fn();
+/** 지금 보이는 곳. 한 화면의 폭은 0.2도다. */
+let center: Point = { latitude: 33, longitude: 126 };
+const pan = (latitude: number, longitude: number) => {
+  center = { latitude, longitude };
+  fire("idle");
+};
 
 function fakeMaps() {
   listeners.clear();
@@ -30,11 +36,14 @@ function fakeMaps() {
   class LatLngBounds {
     points: Point[] = [];
     extend = ({ latitude, longitude }: LatLng) => this.points.push({ latitude, longitude });
+    getSouthWest = () => new LatLng(center.latitude - 0.1, center.longitude - 0.1);
+    getNorthEast = () => new LatLng(center.latitude + 0.1, center.longitude + 0.1);
   }
   class Map {
     constructor(readonly box: HTMLElement) {}
-    getCenter = () => new LatLng(33, 126);
-    setCenter = vi.fn();
+    getCenter = () => new LatLng(center.latitude, center.longitude);
+    setCenter = ({ latitude, longitude }: LatLng) => void (center = { latitude, longitude });
+    getBounds = () => new LatLngBounds();
     relayout = vi.fn();
     getLevel = () => level;
     setLevel = (next: number) => {
@@ -46,7 +55,10 @@ function fakeMaps() {
       containerPointFromCoords: () => ({ x: 300, y: 400 }),
       coordsFromContainerPoint: ({ x, y }: { x: number; y: number }) => new LatLng(y, x),
     });
-    setBounds = ({ points }: LatLngBounds) => shown.push(points);
+    setBounds = ({ points }: LatLngBounds) => {
+      shown.push(points);
+      center = points[0];
+    };
   }
   class CustomOverlay {
     setZIndex = (zIndex: number) => (this.options.content.style.zIndex = `${zIndex}`);
@@ -73,6 +85,7 @@ beforeEach(() => {
   vi.stubGlobal("fetch", server);
   shown.length = 0;
   panBy.mockReset();
+  center = { latitude: 33, longitude: 126 };
   level = 9;
   width = 676;
   vi.mocked(loadKakaoMaps).mockResolvedValue(fakeMaps());
@@ -106,7 +119,7 @@ const item = (placeId: number, dayNumber: number) => ({
 const result = (id: number) => ({ publicPlaceId: id + 100, name: `장소${id}`, address: null, alreadyAdded: false, ...spot(id) });
 
 type Props = ComponentProps<typeof RoomMap>;
-const base: Props = { tags, places: [place(1), place(2), place(3)], planItems: [item(1, 1), item(2, 2)], day: 1, found: [], roomId: 7, editable: true,
+const base: Props = { tags, places: [place(1), place(2), place(3)], planItems: [item(1, 1), item(2, 2)], day: 1, found: [], searching: false, roomId: 7, editable: true,
   dates: ["2027-01-22", "2027-01-23"], filter: SHOW_ALL, onFilter: vi.fn(), onChoose: vi.fn(), onEdit: vi.fn(), onMovePin: vi.fn(), onShowInList: vi.fn(), pinning: false, tagDialog: () => null, onPinned: vi.fn(), onStopPin: vi.fn(), onToast: vi.fn(), onChanged: vi.fn() };
 
 async function open(changed: Partial<Props> = {}) {
@@ -523,4 +536,69 @@ test("끄는 사이 다른 사람이 지웠다가 되돌려도 카드가 숨은 
 test("보기만 하는 사람의 핀 카드에는 끌 수 있다는 안내가 없다", async () => {
   await open({ chosen: 3, editable: false });
   expect(card("장소3")).not.toHaveTextContent("핀을 끌면");
+});
+
+const around = ({ latitude, longitude }: Point) => ({
+  south: latitude - 0.1, west: longitude - 0.1, north: latitude + 0.1, east: longitude + 0.1,
+});
+const again = () => screen.queryByRole("button", { name: "이 지역에서 다시 찾기" });
+
+test("보고 있는 지도에 결과가 있으면 그대로 두고, 하나도 없으면 결과가 있는 곳으로 옮긴다", async () => {
+  const { change } = await open({ searching: true });
+  change({ found: [result(1), result(8)] });
+  expect(shown).toEqual([[spot(1)]]);
+  change({ found: [result(8), result(9)] });
+  expect(shown.at(-1)).toEqual([spot(8), spot(9)]);
+});
+
+test("적는 사이 지도가 저절로 옮겨져도 보던 곳에서 찾고, 거기 결과가 나오면 돌아온다", async () => {
+  const clock = vi.spyOn(Date, "now").mockReturnValue(0);
+  const ref = createRef<RoomMapHandle>();
+  const { change } = await open({ ref, searching: true });
+  change({ found: [result(8)] }); // 「커」
+  expect(center).toEqual(spot(8));
+  expect(ref.current!.searchArea()).toEqual(around(spot(1)));
+  change({ found: [result(8), result(9)] }); // 「커피」. 저절로 옮긴 지도는 새 결과에 다시 맞춘다
+  expect(shown.at(-1)).toEqual([spot(8), spot(9)]);
+  change({ found: [result(1)] }); // 「커피숍」
+  expect(center).toEqual(spot(1));
+
+  change({ found: [result(8)] });
+  clock.mockReturnValue(3_001); // 옮겨진 지도를 한참 보고 있었다
+  expect(ref.current!.searchArea()).toEqual(around(spot(8)));
+});
+
+test("결과를 보다가 지도를 옮기면 버튼이 나오고, 누르면 옮긴 곳에서 다시 찾는다", async () => {
+  const onSearchHere = vi.fn();
+  const { change } = await open({ searching: true, onSearchHere, found: [result(1)] });
+  expect(again()).not.toBeInTheDocument();
+  act(() => pan(33.105, 126.505)); // 살짝 밀린 것
+  expect(again()).not.toBeInTheDocument();
+  act(() => pan(33.4, 126.8));
+  await userEvent.click(again()!);
+  expect(onSearchHere).toHaveBeenCalledExactlyOnceWith(around({ latitude: 33.4, longitude: 126.8 }));
+  expect(again()).not.toBeInTheDocument();
+
+  act(() => pan(33.1, 126.5));
+  expect(again()).toBeInTheDocument();
+  change({ onSearchHere: undefined }); // 지역이나 가게 이름을 적었다
+  expect(again()).not.toBeInTheDocument();
+});
+
+test("검색어를 지우면 지도는 보던 자리에 있고, 찾기를 닫으면 고른 날로 돌아온다", async () => {
+  const { change } = await open({ searching: true, found: [result(8)] });
+  change({ searching: true, found: [] });
+  expect(center).toEqual(spot(8));
+  expect(pins()).toHaveLength(3);
+  change({ searching: false, found: [] });
+  expect(center).toEqual(spot(1));
+});
+
+test("좁은 화면에서 지도를 펴기 전이면 고른 날의 곳들을 기준으로 찾고, 결과가 와도 지도를 옮기지 않는다", async () => {
+  width = 0;
+  const ref = createRef<RoomMapHandle>();
+  const { change } = await open({ ref, searching: true, planItems: [item(1, 1), item(2, 1)] });
+  expect(ref.current!.searchArea()).toEqual({ south: 33.1, west: 126.5, north: 33.2, east: 126.5 });
+  change({ found: [result(8)] });
+  expect(shown).toEqual([]);
 });

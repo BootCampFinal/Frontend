@@ -14,10 +14,12 @@ type Props = {
   onFilter: (filter: PlanFilter) => void;
   /** 핀을 찍는 동안 태그 줄 대신 보이는 안내. 좁은 화면에서는 날짜 줄도 가린다. */
   guide?: ReactNode;
+  /** 줄들 아래에 붙는 버튼 */
+  children?: ReactNode;
 };
 
 /** 지도 위의 날짜 줄과 태그 줄. 태그는 한 번 더 누르면 풀린다. */
-export function MapFilters({ dayCount, tags, filter, onFilter, guide }: Props) {
+export function MapFilters({ dayCount, tags, filter, onFilter, guide, children }: Props) {
   const days: { day: PlanFilter["day"]; name: string; color?: string }[] = [
     { day: "all", name: "전체" },
     ...Array.from({ length: dayCount }, (_, index) => ({ day: index + 1, name: dayName(index + 1), color: dayColor(index + 1) })),
@@ -62,6 +64,7 @@ export function MapFilters({ dayCount, tags, filter, onFilter, guide }: Props) {
           })}
         </div>
       )}
+      {children}
     </div>
   );
 }

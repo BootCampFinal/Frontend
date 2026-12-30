@@ -1,6 +1,6 @@
 /** 우리가 쓰는 만큼만 적은 카카오맵 타입 (https://apis.map.kakao.com/web/documentation) */
 export type LatLng = { getLat(): number; getLng(): number };
-type LatLngBounds = { extend(point: LatLng): void };
+type LatLngBounds = { extend(point: LatLng): void; getSouthWest(): LatLng; getNorthEast(): LatLng };
 
 export type KakaoMap = {
   getCenter(): LatLng;
@@ -8,6 +8,7 @@ export type KakaoMap = {
   getLevel(): number;
   setLevel(level: number, options?: { animate: boolean }): void;
   setBounds(bounds: LatLngBounds, top?: number, right?: number, bottom?: number, left?: number): void;
+  getBounds(): LatLngBounds;
   relayout(): void;
   panBy(dx: number, dy: number): void;
   getProjection(): {

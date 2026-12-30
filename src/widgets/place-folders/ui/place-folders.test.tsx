@@ -1,16 +1,18 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, expect, test, vi } from "vitest";
+import { createRef } from "react";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { Folder, Place, Tag } from "@/entities/place";
 import type { PlanItem } from "@/entities/plan-item";
-import type { FoundPlace } from "@/features/search-place";
+import type { Area, FoundPlace } from "@/features/search-place";
 import { accept, answer, calls, refuse, sentBody, server } from "@/shared/lib/fake-server";
 import { PlaceList } from "./place-list";
-import { PlaceSearch } from "./place-search";
+import { PlaceSearch, type PlaceSearchHandle } from "./place-search";
 
 const onChanged = vi.fn();
 const onToast = vi.fn();
 const onFound = vi.fn();
+const look = vi.fn<() => Area | undefined>();
 const onPin = vi.fn();
 const onDelete = vi.fn();
 const onEdit = vi.fn();
@@ -22,6 +24,7 @@ beforeEach(() => {
   onChanged.mockReset();
   onToast.mockReset();
   onFound.mockReset();
+  look.mockReset();
   onPin.mockReset();
   onEdit.mockReset();
   onMove.mockReset();
@@ -29,6 +32,8 @@ beforeEach(() => {
   localStorage.clear();
   vi.stubGlobal("fetch", server);
 });
+
+afterEach(() => vi.unstubAllGlobals());
 
 const basic: Folder = { id: 11, name: "기본", isDefault: true };
 const sea: Folder = { id: 12, name: "바다", isDefault: false };
@@ -45,7 +50,7 @@ const place = (id: number, name: string, folderId: number, tagId = 21): Place =>
 });
 
 function openSearch({ folders = [basic, sea], places = [] as Place[] } = {}) {
-  return render(<PlaceSearch roomId={7} folders={folders} places={places} onBack={vi.fn()} onPin={onPin} onFound={onFound} onChanged={onChanged} />);
+  return render(<PlaceSearch roomId={7} folders={folders} places={places} onBack={vi.fn()} onPin={onPin} look={look} onFound={onFound} onChanged={onChanged} />);
 }
 const type = (text: string) => userEvent.type(screen.getByRole("textbox", { name: "장소 이름" }), text);
 const url = (q: string, page = 1) => `GET /api/rooms/7/place-search?${new URLSearchParams({ q, page: `${page}` })}`;
@@ -88,7 +93,7 @@ test.each([
   ["찾기 전에 담은 곳", true],
   ["찾은 뒤에 담은 곳", false],
 ])("후보지에서 지우면 「담은 곳」이 없어지고 다시 담을 수 있다: %s", async (_, before) => {
-  const props = { roomId: 7, folders: [basic, sea], onBack: vi.fn(), onPin, onFound, onChanged };
+  const props = { roomId: 7, folders: [basic, sea], onBack: vi.fn(), onPin, look, onFound, onChanged };
   const inRoom = [place(1, "협재해수욕장", 11)];
   const view = render(<PlaceSearch {...props} places={before ? inRoom : []} />);
   accept({ items: [found(1, "협재해수욕장", before)], hasNext: false });
@@ -129,7 +134,7 @@ test("고른 폴더를 회의실마다 기억하고, 그 폴더가 지워졌으�
   const second = openSearch();
   await type("협재");
   expect(await screen.findByRole("combobox")).toHaveDisplayValue("바다");
-  second.rerender(<PlaceSearch roomId={7} folders={[basic]} places={[]} onBack={vi.fn()} onPin={onPin} onFound={onFound} onChanged={onChanged} />);
+  second.rerender(<PlaceSearch roomId={7} folders={[basic]} places={[]} onBack={vi.fn()} onPin={onPin} look={look} onFound={onFound} onChanged={onChanged} />);
   expect(screen.getByRole("combobox")).toHaveDisplayValue("기본");
 });
 
@@ -346,9 +351,9 @@ test("보이는 결과를 지도에 넘기고, 화면을 닫으면 비운다", a
   const { unmount } = openSearch();
   accept({ items: [found(1), found(2)], hasNext: false });
   await type("제주");
-  await waitFor(() => expect(onFound).toHaveBeenLastCalledWith([found(1), found(2)]));
+  await waitFor(() => expect(onFound).toHaveBeenLastCalledWith({ places: [found(1), found(2)], followsMap: false }));
   unmount();
-  expect(onFound).toHaveBeenLastCalledWith([]);
+  expect(onFound).toHaveBeenLastCalledWith({ places: [], followsMap: false });
 });
 
 test("결과가 없으면 지도에 아무것도 넘기지 않는다", async () => {
@@ -451,4 +456,93 @@ test.each(["자세히", "다른 폴더로 옮기기", "날짜에 담기"])("%s �
   view.update({});
   expect(screen.getByRole("button", { name: "새별오름" })).toBeInTheDocument();
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+});
+
+const seongsan: Area = { south: 33.4, west: 126.8, north: 33.5, east: 126.95 };
+const asked = () => server.mock.calls.map(([path]) => Object.fromEntries(new URL(String(path), "http://x").searchParams));
+const cafes = (hasNext = false) => accept({ items: [found(1, "파도 커피"), found(2, "언덕 카페")], hasNext });
+const range = { south: "33.4", west: "126.8", north: "33.5", east: "126.95" };
+
+/** 현재 위치를 물으면 이렇게 답한다. 자리를 주지 않으면 거절한 것이다. */
+function locateAt(latitude?: number, longitude?: number) {
+  const getCurrentPosition = vi.fn((ok: PositionCallback, no: PositionErrorCallback) =>
+    latitude === undefined ? no({} as GeolocationPositionError) : ok({ coords: { latitude, longitude } } as GeolocationPosition),
+  );
+  vi.stubGlobal("navigator", Object.assign(Object.create(navigator), { geolocation: { getCurrentPosition } }));
+  return getCurrentPosition;
+}
+
+test("t86 보고 있는 지도의 범위를 함께 보내고, 「근처」가 없으면 현재 위치를 묻지 않는다", async () => {
+  const ask = locateAt(33.5, 126.5);
+  look.mockReturnValue(seongsan);
+  openSearch();
+  cafes();
+  await type("커피숍");
+  await screen.findByRole("button", { name: "파도 커피 담기" });
+  expect(asked()).toEqual([{ q: "커피숍", page: "1", ...range }]);
+  expect(ask).not.toHaveBeenCalled();
+  expect(onFound.mock.lastCall![0].followsMap).toBe(true);
+});
+
+test("t87 「근처」를 적으면 현재 위치를 보내고, 더 볼 때도 같은 곳을 기준으로 찾는다", async () => {
+  const ask = locateAt(33.5, 126.5);
+  look.mockReturnValue(seongsan);
+  openSearch();
+  cafes(true);
+  await type("근처 커피숍");
+  const more = await screen.findByRole("button", { name: "더 보기" });
+  look.mockReturnValue({ south: 33.2, west: 126.2, north: 33.3, east: 126.3 }); // 그사이 지도가 옮겨졌다
+  ask.mockClear();
+  accept({ items: [found(3, "등대 카페")], hasNext: false });
+  await userEvent.click(more);
+  await screen.findByRole("button", { name: "등대 카페 담기" });
+  const here = { q: "근처 커피숍", ...range, latitude: "33.5", longitude: "126.5" };
+  expect(asked()).toEqual([{ ...here, page: "1" }, { ...here, page: "2" }]);
+  expect(ask).not.toHaveBeenCalled();
+});
+
+test.each([
+  ["거절했을 때", undefined, undefined],
+  ["제주 밖일 때", 37.5665, 126.978],
+])("t87 현재 위치를 쓸 수 없으면 보고 있는 지도로 찾는다: %s", async (_, latitude, longitude) => {
+  locateAt(latitude, longitude);
+  look.mockReturnValue(seongsan);
+  openSearch();
+  cafes();
+  await type("근처 커피숍");
+  await screen.findByRole("button", { name: "파도 커피 담기" });
+  expect(asked()).toEqual([{ q: "근처 커피숍", page: "1", ...range }]);
+});
+
+test("t87 「근처」만 적으면 찾지 않고 무엇을 찾을지 적어 달라고 한다", async () => {
+  const ask = locateAt(33.5, 126.5);
+  openSearch();
+  await type("근처 ");
+  expect(screen.getByText("무엇을 찾을지 적어 주세요", { selector: "p" })).toBeInTheDocument();
+  await act(() => new Promise((done) => setTimeout(done, 350)));
+  expect(server).not.toHaveBeenCalled();
+  expect(ask).not.toHaveBeenCalled();
+});
+
+test("t88 지역이나 가게 이름을 적으면 지도를 옮겨도 다시 찾을 것이 없다", async () => {
+  look.mockReturnValue(seongsan);
+  openSearch();
+  cafes();
+  await type("애월 커피숍");
+  await screen.findByRole("button", { name: "파도 커피 담기" });
+  expect(onFound.mock.lastCall![0].followsMap).toBe(false);
+});
+
+test("옮긴 지도에서 다시 찾으면 「근처」를 적었어도 그 지도를 기준으로 찾는다", async () => {
+  locateAt(33.5, 126.5);
+  look.mockReturnValue(seongsan);
+  const search = createRef<PlaceSearchHandle>();
+  render(<PlaceSearch ref={search} roomId={7} folders={[basic]} places={[]} onBack={vi.fn()} onPin={onPin} look={look} onFound={onFound} onChanged={onChanged} />);
+  cafes();
+  await type("근처 커피숍");
+  await screen.findByRole("button", { name: "파도 커피 담기" });
+  accept({ items: [found(3, "등대 카페")], hasNext: false });
+  act(() => search.current!.searchHere({ south: 33.2, west: 126.2, north: 33.3, east: 126.3 }));
+  await screen.findByRole("button", { name: "등대 카페 담기" });
+  expect(asked()[1]).toEqual({ q: "근처 커피숍", page: "1", south: "33.2", west: "126.2", north: "33.3", east: "126.3" });
 });

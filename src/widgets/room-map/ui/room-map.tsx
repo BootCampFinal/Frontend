@@ -1,10 +1,10 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useEffectEvent, useRef, useState, type ComponentProps } from "react";
+import { useEffect, useEffectEvent, useImperativeHandle, useRef, useState, type ComponentProps, type Ref } from "react";
 import type { Place, Tag } from "@/entities/place";
 import { isShown, type PlanFilter, type PlanItem } from "@/entities/plan-item";
-import type { FoundPlace } from "@/features/search-place";
+import type { Area, FoundPlace } from "@/features/search-place";
 import type { ToastContent } from "@/shared/ui";
 import { loadKakaoMaps } from "../api/load-kakao-maps";
 import { focusPoints, type Point } from "../model/map-focus";
@@ -16,9 +16,14 @@ import { MapPin } from "./map-pin";
 import { PinCard } from "./pin-card";
 import { PinOverlay } from "./pin-overlay";
 import { PinPlacer } from "./pin-placer";
+import { SearchHereButton } from "./search-here-button";
 import { ZoomButtons } from "./zoom-buttons";
 
+/** 화면이 지도에 물어보는 것. 지도를 펴기 전이면 범위가 없다. */
+export type RoomMapHandle = { searchArea: () => Area | undefined };
+
 type Props = {
+  ref?: Ref<RoomMapHandle>;
   roomId: number;
   tags: Tag[];
   places: Place[];
@@ -28,6 +33,8 @@ type Props = {
   day: number;
   /** 장소 찾기의 결과. 있는 동안에는 이 곳들만 보인다. */
   found: FoundPlace[];
+  /** 장소 찾기가 열려 있다. 결과가 없어져도 지도는 보던 자리에 둔다. */
+  searching: boolean;
   filter: PlanFilter;
   /** 핀을 누른 후보지 */
   chosen?: number;
@@ -42,6 +49,8 @@ type Props = {
   /** 핀을 끌어다 놓았다. 부르자마자 `places`에서 자리가 바뀌어야 한다. */
   onMovePin: (place: Place, to: Point) => void;
   onShowInList: () => void;
+  /** 옮긴 지도에서 다시 찾는다. 결과가 지도에 따라 달라질 때만 있다. */
+  onSearchHere?: (area: Area) => void;
   /** 찍은 곳을 후보지에 넣었다. */
   onPinned: (name: string) => void;
   onStopPin: () => void;
@@ -51,14 +60,15 @@ type Props = {
 
 /** 담은 곳과 검색 결과를 핀으로 보여 주는 지도. 감싸는 칸을 가득 채운다. */
 export function RoomMap(props: Props) {
-  const { tags, places, planItems, dates, day, found, filter, chosen, pinning, tagDialog, onFilter, onChoose, onMovePin, onPinned, onStopPin, ...card } = props;
+  const { ref, tags, places, planItems, dates, day, found, searching, filter, chosen, pinning, tagDialog } = props;
+  const { onFilter, onChoose, onMovePin, onSearchHere, onPinned, onStopPin, ...card } = props;
   const box = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<OpenMap>();
   const [failed, setFailed] = useState(false);
   const [dragging, setDragging] = useState(false); // 누른 핀을 끄는 중
   const [first] = useState(() => new Set(places.map(({ id }) => id))); // 처음부터 있던 핀은 떨어지지 않는다
-  const lastFilter = useRef(filter);
-  const lastPinning = useRef(pinning);
+  const last = useRef({ filter, pinning, searching, found });
+  useImperativeHandle(ref, () => ({ searchArea: () => map?.searchArea() }), [map]);
 
   useEffect(() => {
     let gone = false;
@@ -85,18 +95,20 @@ export function RoomMap(props: Props) {
 
   // 다른 사람이 무엇을 담아도 보던 자리는 그대로 둔다. 날짜나 조건, 검색 결과가 바뀔 때만 옮긴다
   const focus = useEffectEvent(() => {
-    const filtered = lastFilter.current !== filter;
-    lastFilter.current = filter;
+    const before = last.current;
+    last.current = { filter, pinning, searching, found };
+    const filtered = before.filter !== filter;
     // 핀 찍기를 시작하고 끝낼 때 조건이 풀려도 보던 자리에 둔다
-    const toggled = lastPinning.current !== pinning;
-    lastPinning.current = pinning;
-    if (toggled) return;
+    if (before.pinning !== pinning) return;
+    if (found.length > 0) return map?.reveal(found);
+    // 찾기를 열거나 검색어를 지웠을 뿐이면 그대로 둔다. 거기서 이어서 찾는다
+    if (searching && (!before.searching || before.found !== found)) return;
     const shown = places.filter(isVisible);
     if (filtered && shown.length === 0) return;
     const ofDay = places.filter((place) => isShown({ ...filter, day }, place, planItems));
-    map?.show(focusPoints(found, filtered ? [] : ofDay, shown, places));
+    map?.show(focusPoints(filtered ? [] : ofDay, shown, places));
   });
-  useEffect(() => focus(), [map, day, filter, found, pinning]);
+  useEffect(() => focus(), [map, day, filter, found, searching, pinning]);
 
   const clearChosen = useEffectEvent(() => onChoose(undefined));
   useEffect(() => {
@@ -180,7 +192,9 @@ export function RoomMap(props: Props) {
               onChanged={card.onChanged}
             />
           ) : (
-            <MapFilters {...filters} />
+            <MapFilters {...filters}>
+              {onSearchHere && found.length > 0 && <SearchHereButton on={map} onSearch={onSearchHere} />}
+            </MapFilters>
           )}
           <ZoomButtons on={map} />
           {chosenPlace && (
