@@ -29,13 +29,13 @@ export function useRequestEdit({ roomId, editable, mine, owner, onToast }: Optio
     setSent(false);
     // 편집자가 됐다가 뷰어로 돌아오면 예전에 거절된 요청이 다시 온다
     const waited = sent || lastAnswer === `${mine?.id}:PENDING`;
-    if (waited && mine?.status === "REJECTED") onToast({ text: "편집 권한 요청이 거절됐어요" });
+    if (waited && mine?.status === "REJECTED") onToast({ icon: "info-white", text: "편집 권한 요청이 거절됐어요", action: { label: "다시 요청", onClick: send } });
   }
 
   if (editable !== couldEdit) {
     setCouldEdit(editable);
     setSent(false);
-    if (editable) onToast({ text: "이제 함께 고칠 수 있어요" });
+    if (editable) onToast({ icon: "check-white", text: "이제 함께 고칠 수 있어요" });
   }
 
   async function send() {
@@ -44,7 +44,7 @@ export function useRequestEdit({ roomId, editable, mine, owner, onToast }: Optio
     try {
       await requestEdit(roomId);
       setSent(true);
-      onToast({ text: `편집 권한을 요청했어요. ${owner} 님이 답하면 알려 드릴게요` });
+      onToast({ icon: "check-white", text: `편집 권한을 요청했어요. ${owner} 님이 답하면 알려 드릴게요` });
     } catch (error) {
       if (error instanceof ApiError && error.code === "CONFLICT") {
         setSent(true);
@@ -57,7 +57,6 @@ export function useRequestEdit({ roomId, editable, mine, owner, onToast }: Optio
   }
 
   const waiting = sent || mine?.status === "PENDING";
-  const rejected = !waiting && mine?.status === "REJECTED";
 
-  return { waiting, rejected, sending, send };
+  return { waiting, sending, send };
 }

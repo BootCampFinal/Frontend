@@ -4,13 +4,20 @@ import Image from "next/image";
 import { useEffect, useEffectEvent, useLayoutEffect, useRef } from "react";
 import { useTabToUndo } from "./use-tab-to-undo";
 
-type Icon = "minus-white" | "trash-white" | "warning-white";
+type Icon = "check-white" | "info-white" | "minus-white" | "trash-white" | "warning-white";
 
 /**
  * `onRetry`가 있으면 실패를 알리는 것이고 「다시 하기」 버튼이 붙는다. `icon`은 글 앞에 붙는 그림이다.
- * `stays`면 저절로 사라지지 않는다. `undoId`는 지운 것을 되돌릴 때 쓰는 번호다.
+ * `action`은 글 뒤에 붙는 버튼이다. `stays`면 저절로 사라지지 않는다. `undoId`는 지운 것을 되돌릴 때 쓰는 번호다.
  */
-export type ToastContent = { text: string; icon?: Icon; stays?: boolean; onRetry?: () => void; undoId?: number };
+export type ToastContent = {
+  text: string;
+  icon?: Icon;
+  stays?: boolean;
+  onRetry?: () => void;
+  action?: { label: string; onClick: () => void };
+  undoId?: number;
+};
 
 /** 「되돌리기」가 붙는 알림. `failed`면 되돌리지 못한 것이고 「다시 하기」가 붙는다. */
 export type UndoContent = { undoId: number; text: string; icon?: Icon; failed?: boolean };
@@ -33,7 +40,7 @@ export function Toast({ toast, onToast, undos = [], onUndo, onUndoEnd }: Props) 
 
   useEffect(() => {
     if (!toast || toast.stays) return;
-    const timer = setTimeout(() => onToast(undefined), toast.onRetry ? 10_000 : 3_000);
+    const timer = setTimeout(() => onToast(undefined), toast.onRetry || toast.action ? 10_000 : 3_000);
     return () => clearTimeout(timer);
   }, [toast, onToast]);
 
@@ -56,7 +63,10 @@ export function Toast({ toast, onToast, undos = [], onUndo, onUndoEnd }: Props) 
           </div>
         )}
         {toast?.onRetry && <ActionToast icon="warning-white" text={toast.text} action="다시 하기" onAction={toast.onRetry} />}
-        {toast && !toast.onRetry && (
+        {toast?.action && (
+          <ActionToast icon={toast.icon} text={toast.text} action={toast.action.label} onAction={toast.action.onClick} />
+        )}
+        {toast && !toast.onRetry && !toast.action && (
           <div
             className={`flex min-w-0 items-center gap-3 bg-navy py-3.5 text-white shadow-dialog ${toast.icon ? "min-h-[52px] rounded-[14px] px-[18px]" : toast.stays ? "min-h-[52px] rounded-[14px] px-5" : "rounded-xl px-5"}`}
           >
