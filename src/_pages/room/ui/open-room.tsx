@@ -1,11 +1,12 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useRef, useState, type ReactNode } from "react";
+import type { Place } from "@/entities/place";
 import { filterText, isShown, SHOW_ALL, type PlanFilter } from "@/entities/plan-item";
 import { canEdit, type RoomState } from "@/entities/room";
 import { useDeleteFolder } from "@/features/create-folder";
 import { DeleteRoomDialog, PeriodDialog, RoomSettingsDialog } from "@/features/edit-room";
-import { useDeletePlace } from "@/features/manage-place";
+import { EditPlaceDialog, useDeletePlace, useMovePlace } from "@/features/manage-place";
 import { RequestEditButton, useRequestEdit } from "@/features/request-edit";
 import type { FoundPlace } from "@/features/search-place";
 import { useUndo } from "@/features/undo";
@@ -45,12 +46,15 @@ export function OpenRoom({ state, justCreated, onReload }: Props) {
   const [roomStatus, setRoomStatus] = useState<SaveStatus>("idle"); // 이름과 설명
   const asking = useRequestEdit({ roomId: room.id, editable, mine: myEditRequest, owner: owner?.nickname, onToast });
   const dates = tripDates(room);
-  const { state: kept, deleting: deletingFolder, remove: removeFolder } = useDeleteFolder({ state, onToast, onChanged: onReload });
+  const [editing, setEditing] = useState<Place>(); // 이름과 설명, 태그를 고치는 후보지. 열 때의 것
+  const [placeStatus, setPlaceStatus] = useState<SaveStatus>("idle");
+  const { state: moved, saving: movingPlace, move: movePlace } = useMovePlace({ state, onToast, onChanged: onReload });
+  const { state: kept, deleting: deletingFolder, remove: removeFolder } = useDeleteFolder({ state: moved, onToast, onChanged: onReload });
   const { places, planItems, deleting, remove } = useDeletePlace({ state: kept, onToast, onChanged: onReload });
   const { items, saving, drop } = useDropPlace({ state: { ...state, places, planItems }, onToast, onChanged: onReload });
-  const statuses = [saveStatus, roomStatus];
+  const statuses = [saveStatus, roomStatus, placeStatus];
   let shownStatus: "saving" | "saved" | "failed" = "saved";
-  if (saving || deleting || deletingFolder || undoing || statuses.includes("saving")) shownStatus = "saving";
+  if (saving || movingPlace || deleting || deletingFolder || undoing || statuses.includes("saving")) shownStatus = "saving";
   if (statuses.includes("failed")) shownStatus = "failed";
   // 다른 사람이 기간을 줄여 고른 날이 없어지면 마지막 날을 고른다
   const day = Math.min(picked ?? firstDay(dates), dates.length);
@@ -60,6 +64,7 @@ export function OpenRoom({ state, justCreated, onReload }: Props) {
   const tagGone = wanted.tagId !== undefined && !tags.some(({ id }) => id === wanted.tagId);
   if (dayGone || tagGone) setWanted({ day: dayGone ? "all" : wanted.day, tagId: tagGone ? undefined : wanted.tagId });
   const shownPlaces = places.filter((place) => isShown(wanted, place, planItems));
+  const edited = places.find(({ id }) => id === editing?.id);
   const inPlan = planItems.some(({ placeId, dayNumber }) => placeId === aim?.placeId && dayNumber !== null);
 
   function filterBy(filter: PlanFilter) {
@@ -234,6 +239,8 @@ export function OpenRoom({ state, justCreated, onReload }: Props) {
                 pinning={pinning}
                 onPin={startPin}
                 pinButton={pinButton}
+                onEdit={setEditing}
+                onMove={movePlace}
                 onDelete={remove}
                 onDeleteFolder={removeFolder}
                 onToast={onToast}
@@ -279,6 +286,7 @@ export function OpenRoom({ state, justCreated, onReload }: Props) {
               editable={editable}
               onFilter={filterBy}
               onChoose={(placeId) => setAim(placeId === undefined ? undefined : { placeId })}
+              onEdit={setEditing}
               onShowInList={showInList}
               pinning={pinning && editable}
               onPinned={(name) => {
@@ -308,6 +316,19 @@ export function OpenRoom({ state, justCreated, onReload }: Props) {
       )}
       {dialog === "created" && <CreatedDialog room={room} onClose={closeCreated} />}
       {/* 보기만 하게 됐어도 저장하지 못한 글이 있으면 창을 닫지 않는다 */}
+      {editing && (editable || placeStatus === "saving" || placeStatus === "failed") && (
+        <EditPlaceDialog
+          key={editing.id}
+          roomId={room.id}
+          version={state.version}
+          place={edited ?? editing}
+          tags={tags}
+          gone={!edited}
+          onStatus={setPlaceStatus}
+          onChanged={onReload}
+          onClose={() => setEditing(undefined)}
+        />
+      )}
       {dialog === "settings" && (editable || roomStatus === "saving" || roomStatus === "failed") && (
         <RoomSettingsDialog
           key="settings"

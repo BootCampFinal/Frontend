@@ -2,11 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { PlanItem } from "@/entities/plan-item";
-import { textLength, useAutoSave, type SaveStatus } from "@/shared/lib";
-import { Dialog, DialogHeader, PrimaryButton, SaveSign, TextArea, WarningBox } from "@/shared/ui";
+import { textLength, useAutoSave, useSafeClose, type SaveStatus } from "@/shared/lib";
+import { Dialog, DialogHeader, GoneDialog, LeaveDialog, PrimaryButton, SaveSign, TextArea, WarningBox } from "@/shared/ui";
 import { editPlanItem } from "../api/edit-plan-item";
-import { GoneDialog } from "./gone-dialog";
-import { LeaveDialog } from "./leave-dialog";
 import { TimePicker } from "./time-picker";
 
 const MEMO_MAX = 500;
@@ -35,8 +33,6 @@ type Props = {
 export function EditPlanItemDialog({ roomId, version, item, name, when, gone, onStatus, onChanged, onRemove, onClose }: Props) {
   const time = useRef<HTMLButtonElement>(null);
   const memo = useRef<HTMLTextAreaElement>(null);
-  const [asking, setAsking] = useState<boolean>(); // 저장하지 못했는데 닫을지. 물어본 뒤에는 false다
-  const [closing, setClosing] = useState(false); // 닫으려고 저장이 끝나기를 기다리는 중
   const { values, edits, status, failed, change, typingIn, flush, retry, stop } = useAutoSave<Notes>({
     saved: { startTime: item.startTime, memo: item.memo ?? "" },
     version,
@@ -49,6 +45,10 @@ export function EditPlanItemDialog({ roomId, version, item, name, when, gone, on
       }
     },
   });
+  const { asking, closing, close, stay, leave } = useSafeClose({ status, flush, stop, onClose });
+  // 한 번 빠지면 저장을 멈추므로, 되돌려져도 적는 창으로 돌아가지 않는다
+  const [lost, setLost] = useState(gone);
+  if (gone && !lost) setLost(true);
   const length = textLength(values.memo);
   const over = length - MEMO_MAX;
 
@@ -58,8 +58,8 @@ export function EditPlanItemDialog({ roomId, version, item, name, when, gone, on
   }, [status, onStatus]);
 
   useEffect(() => {
-    if (gone) stop();
-  }, [gone, stop]);
+    if (lost) stop();
+  }, [lost, stop]);
 
   // 그냥 두면 닫기 버튼에 초점이 간다
   useEffect(() => {
@@ -70,39 +70,30 @@ export function EditPlanItemDialog({ roomId, version, item, name, when, gone, on
     }
   }, [asking]);
 
-  if (gone) return <GoneDialog name={name} memo={edits.memo?.value} onClose={onClose} />;
-
-  if (asking) {
+  if (lost) {
     return (
-      <LeaveDialog
-        onStay={() => setAsking(false)}
-        onLeave={() => {
-          stop();
-          onClose();
-        }}
+      <GoneDialog
+        title="다른 사람이 이 장소를 먼저 뺐어요"
+        name={name}
+        what="메모"
+        text={edits.memo?.value}
+        detail="이제 일정에 없어서 시각과 메모를 적을 수 없어요."
+        onClose={onClose}
       />
     );
   }
-
-  /** 저장을 마치고 닫는다. 저장하지 못했거나 오래 걸리면 묻는다. */
-  async function tryClose() {
-    if (closing || status === "failed") return setAsking(true);
-    setClosing(true);
-    const done = await flush();
-    setClosing(false);
-    if (done) onClose();
-  }
+  if (asking) return <LeaveDialog onStay={stay} onLeave={leave} />;
 
   return (
     <Dialog
-      onClose={tryClose}
+      onClose={close}
       locked={status === "saving" || status === "failed"}
-      onBlocked={tryClose}
+      onBlocked={close}
       labelledBy="notes-title"
       sheet
       className="bg-white sm:w-[500px]"
     >
-      <DialogHeader id="notes-title" title={name} sheet onClose={tryClose} />
+      <DialogHeader id="notes-title" title={name} sheet onClose={close} />
       <div className="flex min-h-0 flex-col gap-[18px] overflow-y-auto px-4 pt-1 pb-[38px] sm:px-[31px] sm:pb-[31px]">
         <p className="text-label text-ink-soft">{when}</p>
         <TimePicker ref={time} value={values.startTime} onChange={(value) => change("startTime", value)} />
@@ -129,7 +120,7 @@ export function EditPlanItemDialog({ roomId, version, item, name, when, gone, on
               다시 저장하기
             </PrimaryButton>
           ) : (
-            <PrimaryButton disabled={closing} onClick={tryClose} className="h-[50px] min-w-0 flex-1">
+            <PrimaryButton disabled={closing} onClick={close} className="h-[50px] min-w-0 flex-1">
               다 했어요
             </PrimaryButton>
           )}

@@ -36,6 +36,7 @@ type Props = {
   onFilter: (filter: PlanFilter) => void;
   /** 핀을 눌렀다. 카드를 닫으면 값이 없다. */
   onChoose: (placeId?: number) => void;
+  onEdit: (place: Place) => void;
   onShowInList: () => void;
   /** 찍은 곳을 후보지에 넣었다. */
   onPinned: (name: string) => void;

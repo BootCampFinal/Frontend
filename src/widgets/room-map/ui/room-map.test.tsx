@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState, type ComponentProps } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
@@ -106,7 +106,7 @@ const result = (id: number) => ({ publicPlaceId: id + 100, name: `장소${id}`, 
 
 type Props = ComponentProps<typeof RoomMap>;
 const base: Props = { tags, places: [place(1), place(2), place(3)], planItems: [item(1, 1), item(2, 2)], day: 1, found: [], roomId: 7, editable: true,
-  dates: ["2027-01-22", "2027-01-23"], filter: SHOW_ALL, onFilter: vi.fn(), onChoose: vi.fn(), onShowInList: vi.fn(), pinning: false, onPinned: vi.fn(), onStopPin: vi.fn(), onToast: vi.fn(), onChanged: vi.fn() };
+  dates: ["2027-01-22", "2027-01-23"], filter: SHOW_ALL, onFilter: vi.fn(), onChoose: vi.fn(), onEdit: vi.fn(), onShowInList: vi.fn(), pinning: false, onPinned: vi.fn(), onStopPin: vi.fn(), onToast: vi.fn(), onChanged: vi.fn() };
 
 async function open(changed: Partial<Props> = {}) {
   const view = render(<RoomMap {...base} {...changed} />);
@@ -271,6 +271,18 @@ test("후보지의 핀에서는 날짜에 담을 수 있다", async () => {
   expect(within(card("장소3")!).getByText("후보지")).toBeInTheDocument();
   await press("날짜에 담기");
   expect(screen.getByRole("dialog")).toHaveTextContent("어느 날에 담을까요?");
+});
+
+test("핀 카드에서 고치는 창을 열 수 있고, 보기만 하는 사람에게는 버튼이 없다", async () => {
+  const onEdit = vi.fn();
+  await openPage({ onEdit });
+  await press(/^장소1, /);
+  await press("고치기");
+  expect(onEdit).toHaveBeenCalledExactlyOnceWith(base.places[0]);
+  cleanup();
+  await openPage({ editable: false });
+  await press(/^장소1, /);
+  expect(screen.queryByRole("button", { name: "고치기" })).not.toBeInTheDocument();
 });
 
 test("보기만 하는 사람은 후보지에서 보기만 할 수 있다", async () => {

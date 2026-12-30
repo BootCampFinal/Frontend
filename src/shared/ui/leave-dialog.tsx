@@ -1,4 +1,5 @@
-import { Dialog, DialogHeader, PrimaryButton } from "@/shared/ui";
+import { Dialog, DialogHeader } from "./dialog";
+import { PrimaryButton } from "./primary-button";
 
 /** 저장하지 못한 것을 버리고 닫을지 묻는 창. 「닫기」를 눌러야만 버린다. */
 export function LeaveDialog({ onStay, onLeave }: { onStay: () => void; onLeave: () => void }) {

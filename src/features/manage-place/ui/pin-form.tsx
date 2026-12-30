@@ -1,11 +1,11 @@
 "use client";
 
-import Image from "next/image";
 import { useRef, useState, type FormEvent } from "react";
-import { tagIcon, type Tag } from "@/entities/place";
-import { textLength } from "@/shared/lib";
+import type { Tag } from "@/entities/place";
 import { PrimaryButton, TextField, WarningBox } from "@/shared/ui";
 import { addPin } from "../api/add-place";
+import { checkDescription, checkName } from "../model/check-place";
+import { TagPicker } from "./tag-picker";
 
 type Props = {
   roomId: number;
@@ -26,7 +26,7 @@ export function PinForm({ roomId, at: { latitude, longitude }, tags, tagId, onTa
   const [checked, setChecked] = useState(false); // 넣기를 한 번 누른 뒤부터 잘못된 칸을 알린다
   const [step, setStep] = useState<"writing" | "sending" | "failed">("writing");
   const nameError = checkName(name.trim());
-  const descriptionError = tooLong(description.trim(), 500);
+  const descriptionError = checkDescription(description.trim());
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -56,23 +56,7 @@ export function PinForm({ roomId, at: { latitude, longitude }, tags, tagId, onTa
         onChange={(event) => setName(event.target.value)}
       />
       {/* 한계: 「새 태그」는 태그 만들기 이슈(26번)에서 넣는다. */}
-      <div role="group" aria-label="태그" className="flex flex-wrap gap-1.5">
-        {tags.map((tag) => {
-          const chosen = tag.id === tagId;
-          return (
-            <button
-              key={tag.id}
-              type="button"
-              aria-pressed={chosen}
-              onClick={() => onTag(chosen ? undefined : tag.id)}
-              className={`flex h-11 min-w-[65px] flex-1 cursor-pointer items-center justify-center gap-[5px] rounded-full border px-2.5 text-label font-bold whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy lg:h-9 lg:min-w-0 lg:flex-none lg:px-[11px] lg:text-caption ${chosen ? "border-navy bg-navy text-white" : "border-line bg-white hover:bg-tile"}`}
-            >
-              <Image src={tagIcon(tag)} alt="" width={14} height={14} className={`max-lg:hidden ${chosen ? "brightness-0 invert" : ""}`} />
-              {tag.name}
-            </button>
-          );
-        })}
-      </div>
+      <TagPicker small tags={tags} tagId={tagId} onPick={(id) => onTag(id === tagId ? undefined : id)} />
       <TextField
         name="pin-description"
         label="설명"
@@ -88,8 +72,3 @@ export function PinForm({ roomId, at: { latitude, longitude }, tags, tagId, onTa
     </form>
   );
 }
-
-const tooLong = (text: string, most: number) => (textLength(text) > most ? `${most}자까지 적을 수 있어요.` : undefined);
-
-/** 규칙은 Docs의 API-23을 따른다. */
-const checkName = (name: string) => (name ? tooLong(name, 100) : "장소 이름을 적어 주세요.");
