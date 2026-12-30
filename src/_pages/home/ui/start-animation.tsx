@@ -1,16 +1,18 @@
 "use client";
 
-import { type ReactNode, useLayoutEffect, useRef } from "react";
+import { type ReactNode, useEffectEvent, useLayoutEffect, useRef } from "react";
 import { claimStart, COVER_EARLY } from "../model/start-seen";
 import { playStart, type StartParts } from "./play-start";
 
 /**
  * 첫 주소를 열 때 탭마다 한 번 나오는 시작 애니메이션. 끝나면 children이 아래에서 올라온다.
  * 누르거나 키를 누르면 바로 건너뛴다. 읽어 주는 프로그램에는 children만 들린다.
+ * `onEnd`는 끝났거나 건너뛰었을 때, 이미 봐서 나오지 않을 때 불린다.
  */
-export function StartAnimation({ children }: { children: ReactNode }) {
+export function StartAnimation({ children, onEnd }: { children: ReactNode; onEnd: () => void }) {
   const root = useRef<HTMLDivElement>(null);
   const playing = useRef<boolean>(undefined);
+  const end = useEffectEvent(onEnd);
 
   useLayoutEffect(() => {
     const parts = findParts(root.current!);
@@ -19,10 +21,11 @@ export function StartAnimation({ children }: { children: ReactNode }) {
     playing.current ??= claimStart() && !late;
     if (!playing.current) {
       parts.cover.hidden = true;
-      return;
+      return end();
     }
     return playStart(parts, () => {
       playing.current = false;
+      end();
     });
   }, []);
 
