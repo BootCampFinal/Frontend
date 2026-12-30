@@ -13,13 +13,14 @@ type Props = {
   tags: Tag[];
   tagId?: number;
   onTag: (tagId?: number) => void;
+  onNewTag: () => void;
   onAdded: (name: string) => void;
   /** 담았거나 담지 못했다. 회의실 상태를 다시 받아야 한다. */
   onChanged: () => void;
 };
 
 /** 지도에 찍은 곳의 이름, 태그, 설명을 적어 후보지에 넣는 칸. 넣지 못해도 적은 것은 그대로 둔다. */
-export function PinForm({ roomId, at: { latitude, longitude }, tags, tagId, onTag, onAdded, onChanged }: Props) {
+export function PinForm({ roomId, at: { latitude, longitude }, tags, tagId, onTag, onNewTag, onAdded, onChanged }: Props) {
   const form = useRef<HTMLFormElement>(null);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
@@ -55,8 +56,7 @@ export function PinForm({ roomId, at: { latitude, longitude }, tags, tagId, onTa
         error={checked ? nameError : undefined}
         onChange={(event) => setName(event.target.value)}
       />
-      {/* 한계: 「새 태그」는 태그 만들기 이슈(26번)에서 넣는다. */}
-      <TagPicker small tags={tags} tagId={tagId} onPick={(id) => onTag(id === tagId ? undefined : id)} />
+      <TagPicker small tags={tags} tagId={tagId} onPick={(id) => onTag(id === tagId ? undefined : id)} onNewTag={onNewTag} />
       <TextField
         name="pin-description"
         label="설명"

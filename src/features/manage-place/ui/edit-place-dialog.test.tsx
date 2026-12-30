@@ -26,7 +26,15 @@ const saved = (version = 2) => accept({ id: 3, version, skippedFields: [] });
 
 type Changed = { version?: number; gone?: boolean } & Partial<Place>;
 const dialog = ({ version = 1, gone = false, ...changed }: Changed = {}) => (
-  <EditPlaceDialog roomId={7} version={version} place={{ ...place, ...changed }} tags={tags} gone={gone} {...on} />
+  <EditPlaceDialog roomId={7} version={version} place={{ ...place, ...changed }} tags={tags} gone={gone} tagDialog={tagDialog} {...on} />
+);
+
+/** 태그 창은 manage-tag의 테스트에서 본다. */
+const tagDialog: Parameters<typeof EditPlaceDialog>[0]["tagDialog"] = ({ onPick, onClose }) => (
+  <>
+    <button onClick={() => onPick(23)}>만들었다고 치기</button>
+    <button onClick={onClose}>태그 창 닫기</button>
+  </>
 );
 
 const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
@@ -129,4 +137,30 @@ test("고치는 사이 지워지면 알리고, 적던 설명을 복사할 수 �
   rerender(dialog({ version: 3 }));
   expect(screen.getByRole("dialog")).toHaveAccessibleName("다른 사람이 이 장소를 먼저 지웠어요");
   expect(screen.getByRole("status")).toHaveTextContent("설명을 복사했어요.");
+});
+
+test("새 태그를 만들고 돌아오면 그 태그를 저장하고, 적던 글은 그대로다", async () => {
+  render(dialog());
+  type(description(), "가".repeat(501)); // 저장할 수 없는 글
+  await press("새 태그");
+  expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+  await press("태그 창 닫기");
+  expect(screen.getByRole("button", { name: "새 태그" })).toHaveFocus();
+  expect(description()).toHaveValue("가".repeat(501));
+  expect(calls()).toEqual([]);
+
+  await press("새 태그");
+  saved();
+  await press("만들었다고 치기");
+  await pause();
+  expect(screen.getByRole("button", { name: "카페", pressed: true })).toBeInTheDocument();
+  expect(calls()).toEqual(["PATCH /api/rooms/7/places/3"]);
+  expect(sentBody()).toMatchObject({ tagId: 23 });
+});
+
+test("태그 창이 떠 있는 동안 다른 사람이 지우면 알린다", async () => {
+  const view = render(dialog());
+  await press("새 태그");
+  view.rerender(dialog({ gone: true }));
+  expect(screen.getByRole("heading", { name: "다른 사람이 이 장소를 먼저 지웠어요" })).toBeInTheDocument();
 });

@@ -106,7 +106,7 @@ const result = (id: number) => ({ publicPlaceId: id + 100, name: `장소${id}`, 
 
 type Props = ComponentProps<typeof RoomMap>;
 const base: Props = { tags, places: [place(1), place(2), place(3)], planItems: [item(1, 1), item(2, 2)], day: 1, found: [], roomId: 7, editable: true,
-  dates: ["2027-01-22", "2027-01-23"], filter: SHOW_ALL, onFilter: vi.fn(), onChoose: vi.fn(), onEdit: vi.fn(), onShowInList: vi.fn(), pinning: false, onPinned: vi.fn(), onStopPin: vi.fn(), onToast: vi.fn(), onChanged: vi.fn() };
+  dates: ["2027-01-22", "2027-01-23"], filter: SHOW_ALL, onFilter: vi.fn(), onChoose: vi.fn(), onEdit: vi.fn(), onShowInList: vi.fn(), pinning: false, tagDialog: () => null, onPinned: vi.fn(), onStopPin: vi.fn(), onToast: vi.fn(), onChanged: vi.fn() };
 
 async function open(changed: Partial<Props> = {}) {
   const view = render(<RoomMap {...base} {...changed} />);
@@ -447,4 +447,18 @@ test("좁은 화면에서 알림이 붙어 창이 커지면 지도를 올려 핀
   height = 380;
   resized();
   expect(panBy).toHaveBeenCalledExactlyOnceWith(0, 60);
+});
+
+test("찍은 핀에서 새 태그를 만들면 그 태그로 넣고, 적던 이름은 그대로다", async () => {
+  const { change } = await open({ pinning: true, tagDialog: ({ onPick }) => <button onClick={() => onPick(9)}>만들었다고 치기</button> });
+  await tap(33.1, 126.1);
+  await userEvent.type(nameField(), "빵집");
+  await press("새 태그");
+  await press("만들었다고 치기");
+  expect(screen.queryByRole("button", { name: "만들었다고 치기" })).not.toBeInTheDocument();
+  change({ tags: [...tags, { id: 9, name: "야경", code: "CUSTOM" }] });
+  expect(screen.getByRole("button", { name: "야경", pressed: true })).toBeInTheDocument();
+  accept({ id: 31, version: 2 });
+  await press("후보지에 넣기");
+  expect(sentBody()).toMatchObject({ name: "빵집", tagId: 9 });
 });
