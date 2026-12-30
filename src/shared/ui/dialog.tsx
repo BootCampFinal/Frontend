@@ -51,7 +51,7 @@ export function Dialog({ onClose, locked, onBlocked, labelledBy, sheet, classNam
       }}
       className={`max-h-none max-w-none overscroll-contain text-ink backdrop:bg-ink-strong/42 sm:m-auto sm:h-fit sm:max-h-[calc(100dvh-48px)] sm:rounded-[20px] sm:shadow-dialog ${sheet ? "mt-auto mb-0 h-fit w-full rounded-t-[22px]" : "m-auto size-full"} ${className}`}
     >
-      <div className="flex h-full flex-col sm:h-auto sm:max-h-[calc(100dvh-48px)]">{children}</div>
+      <div className="flex h-full max-h-dvh flex-col sm:h-auto sm:max-h-[calc(100dvh-48px)]">{children}</div>
     </dialog>
   );
 }
