@@ -28,12 +28,29 @@ async function ask() {
 test("닉네임과 이메일이 보이고 「내 회의실」은 목록으로 간다", async () => {
   accept(younghee);
   render(<MyInfoPage />);
-  expect(screen.getByRole("status")).toHaveTextContent("불러오는 중");
+  expect(main().getByRole("status")).toHaveTextContent("불러오는 중");
   expect(await main().findByText("영희")).toBeInTheDocument();
   expect(main().getByText("younghee@example.com")).toBeInTheDocument();
   expect(within(screen.getByRole("banner")).getByText("영희")).toBeInTheDocument();
   expect(main().getByRole("link", { name: "내 회의실" })).toHaveAttribute("href", "/rooms");
-  expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  expect(main().queryByRole("status")).not.toBeInTheDocument();
+});
+
+test("「닉네임 바꾸기」로 바꾸면 카드와 위쪽 메뉴의 닉네임이 함께 바뀐다", async () => {
+  accept(younghee);
+  render(<MyInfoPage />);
+  await main().findByText("영희");
+  await press("닉네임 바꾸기");
+  const input = screen.getByRole("textbox", { name: "닉네임" });
+  await userEvent.clear(input);
+  await userEvent.type(input, "수지");
+  accept({ ...younghee, nickname: "수지" });
+  await press("바꾸기");
+  expect(await main().findByText("수지")).toBeInTheDocument();
+  expect(within(screen.getByRole("banner")).getByText("수지")).toBeInTheDocument();
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(screen.getByRole("status")).toHaveTextContent("닉네임을 ‘수지’로 바꿨어요");
+  expect(calls()).toEqual(["GET /api/me", "PATCH /api/me"]);
 });
 
 test("이메일이 없는 계정은 닉네임만 보인다", async () => {

@@ -4,15 +4,16 @@ import Image from "next/image";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { checkNickname, NICKNAME_RULE, type Me } from "@/entities/user";
 import { ApiError } from "@/shared/api";
-import { Dialog, DialogHeader, PrimaryButton, TextField, WarningBox } from "@/shared/ui";
+import { withDirection } from "@/shared/lib";
+import { Dialog, DialogHeader, PrimaryButton, TextField, WarningBox, type ToastContent } from "@/shared/ui";
 import { changeNickname } from "../api/change-nickname";
 
 type Props = {
   /** 지금 닉네임 */
   nickname: string;
   onClose: () => void;
-  /** 바꿨다. 창은 부른 쪽에서 닫는다. */
-  onChanged: (me: Me) => void;
+  /** 바꿨다. 창은 부른 쪽에서 닫고 알림을 띄운다. */
+  onChanged: (me: Me, notice: ToastContent) => void;
 };
 
 /** 닉네임을 바꾸는 창 (F-AUTH-03). 열려 있는 동안에만 그린다. */
@@ -42,7 +43,8 @@ export function NicknameDialog({ nickname, onClose, onChanged }: Props) {
     if (name.trim() === nickname) return onClose();
     setStep("sending");
     try {
-      onChanged(await changeNickname(name.trim()));
+      const me = await changeNickname(name.trim());
+      onChanged(me, { icon: "pencil-white", text: `닉네임을 ${withDirection(`‘${me.nickname}’`)} 바꿨어요` });
     } catch (error) {
       if (error instanceof ApiError && error.code === "INVALID_INPUT") return refuse(NICKNAME_RULE);
       setStep("failed");
