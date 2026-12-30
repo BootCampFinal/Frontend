@@ -15,17 +15,17 @@ export function useRemovePlanItem({ roomId, items, version, inOrder, onChanged }
   // 뺀 것이 회의실 상태에 들어올 때까지만 숨긴다
   const isWaiting = ({ savedAt }: Removal) => savedAt === undefined || savedAt > version;
 
-  /** 뺐으면 true. 그사이 다른 사람이 먼저 뺀 것도 뺀 것이다. */
+  /** 빼지 못했으면 undefined. 그사이 다른 사람이 먼저 뺀 것도 뺀 것이지만 되돌릴 수 없어 `undoId`가 없다. */
   function remove(itemId: number) {
     setRemovals((list) => [...list.filter(isWaiting), { itemId }]);
-    return inOrder(async () => {
+    return inOrder(async (): Promise<{ undoId?: number } | undefined> => {
       try {
-        const { version: savedAt } = await removePlanItem(roomId, itemId);
+        const { undoId, version: savedAt } = await removePlanItem(roomId, itemId);
         setRemovals((list) => list.map((each) => (each.itemId === itemId ? { ...each, savedAt } : each)));
-        return true;
+        return { undoId };
       } catch (error) {
         setRemovals((list) => list.filter((each) => each.itemId !== itemId));
-        return error instanceof ApiError && error.code === "NOT_FOUND";
+        return error instanceof ApiError && error.code === "NOT_FOUND" ? {} : undefined;
       } finally {
         onChanged(); // 실패했을 때도 받는다. 그사이 지워졌거나 권한이 바뀌었을 수 있다
       }

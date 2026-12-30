@@ -10,5 +10,5 @@ export { PIN, PinShape } from "./pin-shape";
 export { PrimaryButton, PrimaryLink } from "./primary-button";
 export { SaveSign } from "./save-sign";
 export { TextArea, TextField } from "./text-field";
-export { Toast, type ToastContent } from "./toast";
+export { Toast, type ToastContent, type UndoContent } from "./toast";
 export { WarningBox, type Warning } from "./warning-box";
