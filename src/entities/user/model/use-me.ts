@@ -31,5 +31,5 @@ export function useMe() {
     setTries(tries + 1);
   }
 
-  return { me, failed, retry };
+  return { me, setMe, failed, retry };
 }
