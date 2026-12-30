@@ -32,7 +32,7 @@ export function MyNickname() {
           onChanged={(changed) => {
             setMe(changed);
             setEditing(false);
-            setToast({ icon: "check-white", text: `닉네임을 ${withDirection(`‘${changed.nickname}’`)} 바꿨어요` });
+            setToast({ icon: "pencil-white", text: `닉네임을 ${withDirection(`‘${changed.nickname}’`)} 바꿨어요` });
           }}
         />
       )}
