@@ -4,7 +4,7 @@ import { useRef, useState, type ReactNode } from "react";
 import { filterText, isShown, SHOW_ALL, type PlanFilter } from "@/entities/plan-item";
 import { canEdit, type RoomState } from "@/entities/room";
 import { useDeleteFolder } from "@/features/create-folder";
-import { PeriodDialog, RoomSettingsDialog } from "@/features/edit-room";
+import { DeleteRoomDialog, PeriodDialog, RoomSettingsDialog } from "@/features/edit-room";
 import { useDeletePlace } from "@/features/manage-place";
 import { RequestEditButton, useRequestEdit } from "@/features/request-edit";
 import type { FoundPlace } from "@/features/search-place";
@@ -317,6 +317,7 @@ export function OpenRoom({ state, justCreated, onReload }: Props) {
           onToast={onToast}
           onChanged={onReload}
           onPeriod={() => setDialog("settings-period")}
+          onDelete={owner?.id === myMemberId ? () => setDialog("delete") : undefined}
           onClose={closeDialog}
         />
       )}
@@ -331,6 +332,9 @@ export function OpenRoom({ state, justCreated, onReload }: Props) {
           onSaved={closeDialog}
           onClose={() => setDialog(dialog === "settings-period" ? "settings" : "none")}
         />
+      )}
+      {dialog === "delete" && (
+        <DeleteRoomDialog room={room} others={members.length - 1} onChanged={onReload} onClose={() => setDialog("settings")} />
       )}
       {dialog === "invite" && (
         <InviteDialog

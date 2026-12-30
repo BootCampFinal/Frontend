@@ -20,11 +20,13 @@ type Props = {
   /** 저장했거나 저장하지 못했다. 회의실 상태를 다시 받아야 한다. */
   onChanged: () => void;
   onPeriod: () => void;
+  /** 있으면 「회의실 삭제」가 보인다. 방장만 할 수 있다. */
+  onDelete?: () => void;
   onClose: () => void;
 };
 
 /** 회의실 설정(S-07). 이름과 설명은 적는 대로 저장하고, 날짜는 다른 창에서 바꾼다. 열려 있는 동안에만 그린다. */
-export function RoomSettingsDialog({ version, room, onStatus, onToast, onChanged, onPeriod, onClose }: Props) {
+export function RoomSettingsDialog({ version, room, onStatus, onToast, onChanged, onPeriod, onDelete, onClose }: Props) {
   const nameInput = useRef<HTMLInputElement>(null);
   const gone = useRef(false);
   const [closing, setClosing] = useState(false); // 닫으려고 저장이 끝나기를 기다리는 중
@@ -145,6 +147,30 @@ export function RoomSettingsDialog({ version, room, onStatus, onToast, onChanged
             </button>
           </div>
         </section>
+        {onDelete && (
+          <section
+            aria-labelledby="delete-row"
+            className="flex shrink-0 items-center justify-between gap-2.5 border-line sm:border-t sm:pt-[18px]"
+          >
+            <div className="flex min-w-0 flex-col gap-px sm:gap-0.5">
+              <h3 id="delete-row" className="text-body font-bold sm:text-label">
+                회의실 삭제
+              </h3>
+              <p className="text-caption break-keep text-ink-soft">
+                방장만 할 수 있어요.<span className="max-sm:hidden"> 일행의 목록에서도 사라져요.</span>
+              </p>
+            </div>
+            <PrimaryButton
+              tone="danger"
+              aria-label="회의실 삭제하기"
+              disabled={wrong || failed}
+              onClick={() => leave(onDelete)}
+              className="h-[46px] sm:h-10"
+            >
+              삭제하기
+            </PrimaryButton>
+          </section>
+        )}
       </div>
     </Dialog>
   );
