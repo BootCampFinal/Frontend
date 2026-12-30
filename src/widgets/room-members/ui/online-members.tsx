@@ -1,6 +1,5 @@
-import { ROLE_NAMES, type Role, type RoomState } from "@/entities/room";
+import { memberColor, ROLE_NAMES, type Role, type RoomState } from "@/entities/room";
 import { isOnline } from "../model/is-online";
-import { memberColor } from "../model/member-color";
 
 // 한계: 피그마에 네 명까지만 있다. 더 많으면 얼굴은 앞의 몇 명만 보이고 수만 는다
 const MOST_WIDE = 4;

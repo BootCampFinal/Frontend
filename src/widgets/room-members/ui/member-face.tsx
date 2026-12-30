@@ -1,4 +1,4 @@
-import { memberColor } from "../model/member-color";
+import { memberColor } from "@/entities/room";
 
 /** 일행의 얼굴 자리. `index`는 일행 목록에서의 차례다. `ringed`는 색이 있는 바탕 위에 놓을 때 쓴다. */
 export function MemberFace({ nickname, index, ringed }: { nickname: string; index: number; ringed?: boolean }) {
