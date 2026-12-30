@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useRef, useState, type ReactNode } from "react";
 import { filterText, isShown, SHOW_ALL, type PlanFilter } from "@/entities/plan-item";
 import { canEdit, type RoomState } from "@/entities/room";
+import { useDeleteFolder } from "@/features/create-folder";
 import { useDeletePlace } from "@/features/delete-place";
 import { PeriodDialog, RoomSettingsDialog } from "@/features/edit-room";
 import { RequestEditButton, useRequestEdit } from "@/features/request-edit";
@@ -22,7 +23,7 @@ type Props = { state: RoomState; justCreated: boolean; onReload: () => void };
 
 /** 불러온 회의실. 넓은 화면은 세 칸을 나란히, 좁은 화면은 하나씩 보여 준다. */
 export function OpenRoom({ state, justCreated, onReload }: Props) {
-  const { room, folders, tags, members, myMemberId, editRequests } = state;
+  const { room, tags, members, myMemberId, editRequests } = state;
   const editable = canEdit(state);
   const owner = members.find(({ role }) => role === "OWNER");
   // 방장이 만든 직후의 주소를 그대로 보내면 다른 일행도 연다
@@ -40,11 +41,12 @@ export function OpenRoom({ state, justCreated, onReload }: Props) {
   const [roomStatus, setRoomStatus] = useState<SaveStatus>("idle"); // 이름과 설명
   const asking = useRequestEdit({ roomId: room.id, editable, owner: owner?.nickname, onToast: setToast });
   const dates = tripDates(room);
-  const { places, planItems, deleting, remove } = useDeletePlace({ state, onToast: setToast, onChanged: onReload });
+  const { state: kept, deleting: deletingFolder, remove: removeFolder } = useDeleteFolder({ state, onToast: setToast, onChanged: onReload });
+  const { places, planItems, deleting, remove } = useDeletePlace({ state: kept, onToast: setToast, onChanged: onReload });
   const { items, saving, drop } = useDropPlace({ state: { ...state, places, planItems }, onToast: setToast, onChanged: onReload });
   const statuses = [saveStatus, roomStatus];
   let shownStatus: "saving" | "saved" | "failed" = "saved";
-  if (saving || deleting || statuses.includes("saving")) shownStatus = "saving";
+  if (saving || deleting || deletingFolder || statuses.includes("saving")) shownStatus = "saving";
   if (statuses.includes("failed")) shownStatus = "failed";
   // 다른 사람이 기간을 줄여 고른 날이 없어지면 마지막 날을 고른다
   const day = Math.min(picked ?? firstDay(dates), dates.length);
@@ -201,7 +203,7 @@ export function OpenRoom({ state, justCreated, onReload }: Props) {
             {searching ? (
               <PlaceSearch
                 roomId={room.id}
-                folders={folders}
+                folders={kept.folders}
                 places={places}
                 onBack={() => setSearch("closed")}
                 onPin={startPin}
@@ -211,10 +213,10 @@ export function OpenRoom({ state, justCreated, onReload }: Props) {
             ) : (
               <PlaceList
                 roomId={room.id}
-                folders={folders}
+                folders={kept.folders}
                 tags={tags}
                 places={shownPlaces}
-                filtered={shownPlaces.length < places.length}
+                allPlaces={places}
                 note={filterText(wanted.day, tags.find(({ id }) => id === wanted.tagId)?.name)}
                 aim={inPlan ? undefined : aim}
                 dates={dates}
@@ -226,6 +228,7 @@ export function OpenRoom({ state, justCreated, onReload }: Props) {
                 onPin={startPin}
                 pinButton={pinButton}
                 onDelete={remove}
+                onDeleteFolder={removeFolder}
                 onToast={setToast}
                 onChanged={onReload}
               />

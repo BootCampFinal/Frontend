@@ -13,6 +13,7 @@ const onToast = vi.fn();
 const onFound = vi.fn();
 const onPin = vi.fn();
 const onDelete = vi.fn();
+const onDeleteFolder = vi.fn();
 
 beforeEach(() => {
   server.mockReset();
@@ -186,7 +187,7 @@ test("t76 띄어쓰기와 기호만 적으면 찾지 않고, 지우면 결과도
 const places = [place(1, "협재해수욕장", 12), place(2, "새별오름", 11, 26)];
 
 function openList(changed: Partial<Parameters<typeof PlaceList>[0]> = {}) {
-  const props = { roomId: 7, folders: [basic, sea], tags, places, dates: [], planItems: [], editable: true, backFromSearch: false, onSearch: vi.fn(), pinning: false, onPin, pinButton: null, onDelete, onToast, onChanged };
+  const props = { roomId: 7, folders: [basic, sea], tags, places, allPlaces: places, dates: [], planItems: [], editable: true, backFromSearch: false, onSearch: vi.fn(), pinning: false, onPin, pinButton: null, onDelete, onDeleteFolder, onToast, onChanged };
   return render(<PlaceList {...props} {...changed} />);
 }
 const cards = () => screen.queryAllByRole("listitem").map((card) => card.textContent);
@@ -224,7 +225,7 @@ test("폴더를 만들면 그 폴더가 골라진다", async () => {
   expect(sentBody()).toEqual({ name: "바다" });
   expect(onChanged).toHaveBeenCalledOnce();
   rerender(
-    <PlaceList roomId={7} folders={[basic, sea]} tags={tags} places={places} dates={[]} planItems={[]} editable backFromSearch={false} onSearch={vi.fn()} pinning={false} onPin={onPin} pinButton={null} onDelete={onDelete} onToast={onToast} onChanged={onChanged} />,
+    <PlaceList roomId={7} folders={[basic, sea]} tags={tags} places={places} allPlaces={places} dates={[]} planItems={[]} editable backFromSearch={false} onSearch={vi.fn()} pinning={false} onPin={onPin} pinButton={null} onDelete={onDelete} onDeleteFolder={onDeleteFolder} onToast={onToast} onChanged={onChanged} />,
   );
   expect(screen.getByRole("button", { name: "바다", pressed: true })).toBeInTheDocument();
 });
