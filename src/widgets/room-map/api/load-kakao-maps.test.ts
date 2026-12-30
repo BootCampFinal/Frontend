@@ -66,6 +66,26 @@ test("10초가 지나도 답이 없으면 실패로 보고, 받다 만 것을 �
   delete window.kakao;
 });
 
+test("실패로 본 요청이 뒤늦게 끝나도 새로 받은 지도를 지우지 않는다", async () => {
+  await import("./load-kakao-maps");
+  vi.useFakeTimers();
+  const failed = expect(load()).rejects.toThrow("불러오지 못했습니다");
+  await vi.advanceTimersByTimeAsync(0);
+  const late = script()!; // 문서에서 빼도 요청은 이어진다
+  await vi.advanceTimersByTimeAsync(10_000);
+  await failed;
+
+  const second = load();
+  await vi.advanceTimersByTimeAsync(0);
+  const maps = { load: (ready: () => void) => ready() };
+  Object.assign(window, { kakao: { maps } });
+  script()!.dispatchEvent(new Event("load"));
+  await second;
+  late.dispatchEvent(new Event("error"));
+  expect(window.kakao).toEqual({ maps });
+  delete window.kakao;
+});
+
 test("키가 없으면 어디를 볼지 알려 준다", async () => {
   vi.stubEnv("NEXT_PUBLIC_KAKAO_MAP_KEY", "");
   await expect(load()).rejects.toThrow("README");
