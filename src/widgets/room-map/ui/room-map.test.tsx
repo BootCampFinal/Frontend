@@ -208,10 +208,48 @@ test("한 곳만 있어도 너무 가까이 가지 않는다", async () => {
   expect(level).toBe(5);
 });
 
-test("지도를 받지 못하면 알려 준다", async () => {
+const retry = () => userEvent.click(screen.getByRole("button", { name: /다시 시도/ }));
+
+test("지도를 받지 못하면 알려 주고, 다시 시도하면 그사이 고른 날로 연다", async () => {
+  vi.mocked(loadKakaoMaps).mockRejectedValue(new Error("막힘"));
+  const { change } = await open();
+  expect(screen.getByRole("alert")).toHaveTextContent("지도를 불러오지 못했어요");
+  await retry();
+  expect(screen.getByRole("alert")).toHaveTextContent("지도를 불러오지 못했어요"); // 또 막혔다
+
+  change({ day: 2 });
+  vi.mocked(loadKakaoMaps).mockResolvedValue(fakeMaps());
+  await retry();
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  expect(shown).toEqual([[spot(2)]]);
+  expect(pins()).toHaveLength(3);
+});
+
+test("다시 불러오는 동안에는 버튼 대신 펴고 있다고 알린다", async () => {
   vi.mocked(loadKakaoMaps).mockRejectedValue(new Error("막힘"));
   await open();
-  expect(screen.getByText("지도를 불러오지 못했어요")).toBeInTheDocument();
+  vi.mocked(loadKakaoMaps).mockReturnValue(new Promise(() => {}));
+  await retry();
+  expect(screen.getByRole("status")).toHaveTextContent("지도를 펴고 있어요");
+  expect(screen.queryByRole("button")).not.toBeInTheDocument();
+});
+
+test("지도를 만들다 실패해도 알려 주고 다시 시도할 수 있다", async () => {
+  const broken = { ...fakeMaps(), Map: class { constructor(box: HTMLElement) { box.append("그리다 만 지도"); throw new Error("고장"); } } };
+  vi.mocked(loadKakaoMaps).mockResolvedValue(broken as unknown as KakaoMaps);
+  await open();
+  expect(screen.getByRole("alert")).toBeInTheDocument();
+  expect(screen.queryByText("그리다 만 지도")).not.toBeInTheDocument();
+  vi.mocked(loadKakaoMaps).mockResolvedValue(fakeMaps());
+  await retry();
+  expect(pins()).toHaveLength(3);
+});
+
+test("보기만 하는 사람에게는 고칠 수 있다고 하지 않는다", async () => {
+  vi.mocked(loadKakaoMaps).mockRejectedValue(new Error("막힘"));
+  await open({ editable: false });
+  expect(screen.getByRole("alert")).toHaveTextContent("그대로 볼 수 있어요");
+  expect(screen.queryByText(/고칠 수 있어요/)).not.toBeInTheDocument();
 });
 
 test("날짜를 고르면 그날의 핀만 보이고 지도도 거기로 간다. 전체를 누르면 모두 돌아온다", async () => {

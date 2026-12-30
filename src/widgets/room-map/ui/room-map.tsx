@@ -11,6 +11,7 @@ import { focusPoints, type Point } from "../model/map-focus";
 import { openMap, type OpenMap } from "../model/open-map";
 import { NO_DAY_COLOR, toRoomPins } from "../model/room-pins";
 import { DraggablePin } from "./draggable-pin";
+import { MapFailed } from "./map-failed";
 import { MapFilters } from "./map-filters";
 import { MapPin } from "./map-pin";
 import { PinCard } from "./pin-card";
@@ -64,7 +65,7 @@ export function RoomMap(props: Props) {
   const { onFilter, onChoose, onMovePin, onSearchHere, onPinned, onStopPin, ...card } = props;
   const box = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<OpenMap>();
-  const [failed, setFailed] = useState(false);
+  const [tries, setTries] = useState({ count: 1, failed: false }); // 지도를 불러와 본 횟수
   const [dragging, setDragging] = useState(false); // 누른 핀을 끄는 중
   const [first] = useState(() => new Set(places.map(({ id }) => id))); // 처음부터 있던 핀은 떨어지지 않는다
   const last = useRef({ filter, pinning, searching, found });
@@ -73,21 +74,22 @@ export function RoomMap(props: Props) {
   useEffect(() => {
     let gone = false;
     let opened: OpenMap | undefined;
-    loadKakaoMaps().then(
-      (maps) => {
+    loadKakaoMaps()
+      .then((maps) => {
         if (gone) return;
         opened = openMap(maps, box.current!);
         setMap(opened);
-      },
-      () => {
-        if (!gone) setFailed(true);
-      },
-    );
+      })
+      .catch(() => {
+        if (gone) return;
+        box.current!.replaceChildren(); // 그리다 만 지도
+        setTries(({ count }) => ({ count, failed: true }));
+      });
     return () => {
       gone = true;
       opened?.close();
     };
-  }, []);
+  }, [tries.count]);
 
   const foundIds = new Set<number | null>(found.map(({ publicPlaceId }) => publicPlaceId));
   const isVisible = (place: Place) =>
@@ -213,11 +215,13 @@ export function RoomMap(props: Props) {
           )}
         </>
       )}
-      {!map && (
-        // 한계: 다시 불러오는 버튼은 42번 이슈에서 넣는다.
-        <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-map">
+      {!map && tries.failed && (
+        <MapFailed editable={card.editable} onRetry={() => setTries(({ count }) => ({ count: count + 1, failed: false }))} />
+      )}
+      {!map && !tries.failed && (
+        <div role="status" className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-map">
           <Image src="/images/coral-map.svg" alt="" width={106} height={137} />
-          <p className="text-body font-bold">{failed ? "지도를 불러오지 못했어요" : "지도를 펴고 있어요"}</p>
+          <p className="text-body font-bold">지도를 펴고 있어요</p>
         </div>
       )}
     </div>
