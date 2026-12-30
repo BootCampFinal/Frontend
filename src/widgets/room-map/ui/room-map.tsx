@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState, type ComponentProps } from "react";
 import type { Place, Tag } from "@/entities/place";
 import { isShown, type PlanFilter, type PlanItem } from "@/entities/plan-item";
 import type { FoundPlace } from "@/features/search-place";
@@ -33,6 +33,7 @@ type Props = {
   editable: boolean;
   /** 직접 핀을 찍는 중이다. */
   pinning: boolean;
+  tagDialog: ComponentProps<typeof PinPlacer>["tagDialog"];
   onFilter: (filter: PlanFilter) => void;
   /** 핀을 눌렀다. 카드를 닫으면 값이 없다. */
   onChoose: (placeId?: number) => void;
@@ -47,7 +48,7 @@ type Props = {
 
 /** 담은 곳과 검색 결과를 핀으로 보여 주는 지도. 감싸는 칸을 가득 채운다. */
 export function RoomMap(props: Props) {
-  const { tags, places, planItems, dates, day, found, filter, chosen, pinning, onFilter, onChoose, onPinned, onStopPin, ...card } = props;
+  const { tags, places, planItems, dates, day, found, filter, chosen, pinning, tagDialog, onFilter, onChoose, onPinned, onStopPin, ...card } = props;
   const box = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<OpenMap>();
   const [failed, setFailed] = useState(false);
@@ -155,6 +156,7 @@ export function RoomMap(props: Props) {
               roomId={card.roomId}
               tags={tags}
               filters={filters}
+              tagDialog={tagDialog}
               onAdded={onPinned}
               onStop={onStopPin}
               onChanged={card.onChanged}

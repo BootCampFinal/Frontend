@@ -1,12 +1,13 @@
 import Image from "next/image";
 import Link from "next/link";
-import { useRef, useState, type ReactNode } from "react";
+import { useRef, useState, type ComponentProps, type ReactNode } from "react";
 import type { Place } from "@/entities/place";
 import { filterText, isShown, SHOW_ALL, type PlanFilter } from "@/entities/plan-item";
 import { canEdit, type RoomState } from "@/entities/room";
 import { useDeleteFolder } from "@/features/create-folder";
 import { DeleteRoomDialog, PeriodDialog, RoomSettingsDialog } from "@/features/edit-room";
 import { EditPlaceDialog, useDeletePlace, useMovePlace } from "@/features/manage-place";
+import { TagDialog, useTags } from "@/features/manage-tag";
 import { RequestEditButton, useRequestEdit } from "@/features/request-edit";
 import type { FoundPlace } from "@/features/search-place";
 import { useUndo } from "@/features/undo";
@@ -25,7 +26,8 @@ type View = "map" | "plan" | "places";
 type Props = { state: RoomState; justCreated: boolean; onReload: () => void };
 
 /** 불러온 회의실. 넓은 화면은 세 칸을 나란히, 좁은 화면은 하나씩 보여 준다. */
-export function OpenRoom({ state, justCreated, onReload }: Props) {
+export function OpenRoom({ state: loaded, justCreated, onReload }: Props) {
+  const { state, onMade, onRemoved } = useTags(loaded);
   const { room, tags, members, myMemberId, editRequests, myEditRequest } = state;
   const editable = canEdit(state);
   const owner = members.find(({ role }) => role === "OWNER");
@@ -99,6 +101,21 @@ export function OpenRoom({ state, justCreated, onReload }: Props) {
     setDialog("invite");
     onReload(); // 그사이 들어온 일행이 있을 수 있다
   }
+
+  const tagDialog: ComponentProps<typeof EditPlaceDialog>["tagDialog"] = ({ onPick, onClose }) => (
+    <TagDialog
+      roomId={room.id}
+      tags={tags}
+      places={places}
+      onMade={(tag, version) => {
+        onMade(tag, version);
+        onPick(tag.id);
+      }}
+      onRemoved={onRemoved}
+      onChanged={onReload}
+      onClose={onClose}
+    />
+  );
 
   const closeDialog = () => setDialog("none");
 
@@ -289,6 +306,7 @@ export function OpenRoom({ state, justCreated, onReload }: Props) {
               onEdit={setEditing}
               onShowInList={showInList}
               pinning={pinning && editable}
+              tagDialog={tagDialog}
               onPinned={(name) => {
                 stopPin();
                 setWanted(SHOW_ALL); // 그사이 고른 조건 때문에 방금 넣은 곳이 숨지 않게 한다
@@ -324,6 +342,7 @@ export function OpenRoom({ state, justCreated, onReload }: Props) {
           place={edited ?? editing}
           tags={tags}
           gone={!edited}
+          tagDialog={tagDialog}
           onStatus={setPlaceStatus}
           onChanged={onReload}
           onClose={() => setEditing(undefined)}

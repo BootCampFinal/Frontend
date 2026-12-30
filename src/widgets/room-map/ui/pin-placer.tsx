@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { useEffect, useState, type ComponentProps } from "react";
+import { useEffect, useState, type ComponentProps, type ReactNode } from "react";
 import type { Tag } from "@/entities/place";
 import { PinForm } from "@/features/manage-place";
 import type { Point } from "../model/map-focus";
@@ -13,17 +13,20 @@ type Props = {
   roomId: number;
   tags: Tag[];
   filters: ComponentProps<typeof MapFilters>;
+  /** 「새 태그」를 누르면 보일 태그 창. 만든 태그는 바로 고른다. */
+  tagDialog: (on: { onPick: (tagId: number) => void; onClose: () => void }) => ReactNode;
   onAdded: (name: string) => void;
   onStop: () => void;
   onChanged: () => void;
 };
 
 /** 지도에 직접 핀 찍기. 그리는 동안에만 지도를 눌러 자리를 고를 수 있고, 치우면 찍던 핀도 사라진다. */
-export function PinPlacer({ on, tags, filters, onStop, ...form }: Props) {
+export function PinPlacer({ on, tags, filters, tagDialog, onStop, ...form }: Props) {
   const [at, setAt] = useState<Point>();
   const [taps, setTaps] = useState(0); // 새로 누를 때마다 핀이 다시 떨어진다
   const [dragging, setDragging] = useState(false);
   const [picked, setPicked] = useState<number>();
+  const [tagging, setTagging] = useState(false);
   const tag = tags.find(({ id }) => id === picked); // 다른 사람이 그 태그를 지우면 고르지 않은 것으로 본다
 
   useEffect(
@@ -66,7 +69,15 @@ export function PinPlacer({ on, tags, filters, onStop, ...form }: Props) {
       {at && (
         <>
           <PlacedPin key={taps} on={on} at={at} tag={tag} onMove={setAt} onDragging={setDragging} />
-          <PinFormCard {...form} on={on} at={at} tags={tags} tagId={tag?.id} dragging={dragging} onTag={setPicked} />
+          <PinFormCard {...form} on={on} at={at} tags={tags} tagId={tag?.id} dragging={dragging} onTag={setPicked} onNewTag={() => setTagging(true)} />
+          {tagging &&
+            tagDialog({
+              onPick(tagId) {
+                setPicked(tagId);
+                setTagging(false);
+              },
+              onClose: () => setTagging(false),
+            })}
         </>
       )}
     </>
