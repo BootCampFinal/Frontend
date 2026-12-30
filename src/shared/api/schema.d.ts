@@ -761,6 +761,7 @@ export interface components {
             room: components["schemas"]["StateRoom"] | null;
             members: components["schemas"]["StateMember"][] | null;
             editRequests: components["schemas"]["StateEditRequest"][] | null;
+            myEditRequest: components["schemas"]["StateMyEditRequest"] | null;
             folders: components["schemas"]["FolderView"][] | null;
             tags: components["schemas"]["TagView"][] | null;
             places: components["schemas"]["StatePlace"][] | null;
@@ -779,6 +780,11 @@ export interface components {
             id: number;
             nickname: string;
             role: string;
+            status: string;
+        };
+        StateMyEditRequest: {
+            /** Format: int64 */
+            id: number;
             status: string;
         };
         StatePlace: {

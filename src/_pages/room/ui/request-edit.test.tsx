@@ -17,7 +17,7 @@ const people = (minsu: string) => [
   { id: 3, nickname: "민수", role: minsu, status: "ACTIVE" },
 ];
 const state = (changed: Record<string, unknown> = {}) => ({
-  changed: true, version: 1, onlineMemberIds: [1, 3], myMemberId: 3, members: people("VIEWER"), editRequests: [],
+  changed: true, version: 1, onlineMemberIds: [1, 3], myMemberId: 3, members: people("VIEWER"), editRequests: [], myEditRequest: null,
   folders: [], tags: [], places: [], planItems: [],
   room: { id: 7, name: "부산 2박", description: null, country: "KR", linkRole: "VIEWER", startDate: null, endDate: null },
   ...changed,
@@ -80,4 +80,47 @@ test("방장에게는 요청 버튼이 없고, 온 요청의 수가 초대하기
   accept(state({ version: 2, myMemberId: 1, editRequests: [{ id: 5, memberId: 3, createdAt: "2026-12-24T06:00:00Z" }] }));
   act(() => socket().send(2, [1, 3]));
   expect(await screen.findByRole("button", { name: /초대하기.*편집 권한 요청.*1.*개/ })).toBeInTheDocument();
+});
+
+const mine = (status: string, id = 5) => ({ myEditRequest: { id, status } });
+
+test("새로 고쳐도 기다리는 중이면 기다린다고 보인다", async () => {
+  await open(mine("PENDING"));
+  expect(buttons("답을 기다리는 중")).toHaveLength(2);
+  expect(buttons("편집 권한 요청")).toHaveLength(0);
+});
+
+test("열어 둔 화면에서 거절되면 알리고, 다시 요청하면 기다린다고 보인다", async () => {
+  await open(mine("PENDING"));
+  accept(state({ version: 2, ...mine("REJECTED") }));
+  act(() => socket().send(2, [1, 3]));
+  expect(await screen.findByText("편집 권한 요청이 거절됐어요")).toBeInTheDocument();
+  expect(buttons("거절됐어요 · 다시 요청")).toHaveLength(2);
+
+  accept({ id: 6, version: 3 });
+  await userEvent.click(buttons("거절됐어요 · 다시 요청")[0]);
+  expect(calls().at(-1)).toBe("POST /api/rooms/7/edit-requests");
+  expect(buttons("답을 기다리는 중")).toHaveLength(2);
+
+  accept(state({ version: 3, ...mine("PENDING", 6) }));
+  act(() => socket().send(3, [1, 3]));
+  await waitFor(() => expect(calls().at(-1)).toContain("since=2"));
+  expect(buttons("답을 기다리는 중")).toHaveLength(2);
+});
+
+test("거절된 뒤 새로 열면 버튼에만 보이고 알림은 다시 띄우지 않는다", async () => {
+  await open(mine("REJECTED"));
+  expect(buttons("거절됐어요 · 다시 요청")).toHaveLength(2);
+  expect(screen.queryByText("편집 권한 요청이 거절됐어요")).not.toBeInTheDocument();
+});
+
+test("거절된 적이 있는 사람을 편집자로 바꿨다가 뷰어로 돌리면 거절됐다고 알리지 않는다", async () => {
+  await open(mine("REJECTED"));
+  accept(state({ version: 2, members: people("EDITOR") }));
+  act(() => socket().send(2, [1, 3]));
+  expect(await screen.findByText("이제 함께 고칠 수 있어요")).toBeInTheDocument();
+  accept(state({ version: 3, ...mine("REJECTED") }));
+  act(() => socket().send(3, [1, 3]));
+  await waitFor(() => expect(buttons("거절됐어요 · 다시 요청")).toHaveLength(2));
+  expect(screen.queryByText("편집 권한 요청이 거절됐어요")).not.toBeInTheDocument();
 });

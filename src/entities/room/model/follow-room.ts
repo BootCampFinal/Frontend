@@ -3,7 +3,7 @@ import { fetchRoomState } from "../api/fetch-room-state";
 
 type Filled<T> = { [Key in keyof T]: NonNullable<T[Key]> };
 /** 회의실 화면에 그리는 것 전부. */
-export type RoomState = Filled<Schemas["RoomStateView"]>;
+export type RoomState = Filled<Omit<Schemas["RoomStateView"], "myEditRequest">> & Pick<Schemas["RoomStateView"], "myEditRequest">;
 
 /** closed: 지워졌거나 일행이 아님. failed: 처음부터 불러오지 못함 */
 export type RoomProblem = "closed" | "failed";
