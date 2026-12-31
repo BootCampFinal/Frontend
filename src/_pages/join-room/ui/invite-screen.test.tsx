@@ -32,6 +32,8 @@ test("로그인하지 않았으면 회의실 이름과 로그인 버튼이 보�
   expect(await screen.findByRole("heading", { name: "부산 2박" })).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "이메일로 시작하기" })).toHaveAttribute("href", login);
   expect(calls()).not.toContain(JOIN);
+  expect(screen.getByRole("link", { name: "카카오로 시작하기" })).toHaveAttribute("href", "/oauth2/authorization/kakao");
+  expect(screen.getByRole("link", { name: "구글로 시작하기" })).toHaveAttribute("href", "/oauth2/authorization/google");
 });
 
 test("t23 로그인했으면 묻지 않고 회의실로 들어간다", async () => {
