@@ -1,3 +1,4 @@
+import { findTransport } from "@/entities/room";
 import { dayText, withObject } from "@/shared/lib";
 import type { Change } from "../api/fetch-changes";
 
@@ -22,6 +23,9 @@ const FIELDS: Record<string, [name: string, filled?: string]> = {
   "ROOM description": ["회의실 설명", "적었어요"],
   "ROOM startDate": ["여행 시작일", "정했어요"],
   "ROOM endDate": ["여행 종료일", "정했어요"],
+  "ROOM departure": ["출발지", "정했어요"],
+  "ROOM destination": ["도착지", "정했어요"],
+  "ROOM transport": ["교통수단", "정했어요"],
   "FOLDER name": ["폴더 이름"],
   "PLACE name": ["후보지 이름"],
   "PLACE description": ["후보지 설명", "적었어요"],
@@ -49,9 +53,12 @@ export function describeChange({ action, targetType, targetName, field, oldValue
   let verb = "바꿨어요";
   if (oldValue === null) verb = filled;
   if (newValue === null) verb = "지웠어요";
-  const isDate = field === "startDate" || field === "endDate";
+  const read = (value: string) => {
+    if (field === "startDate" || field === "endDate") return dayText(value);
+    return field === "transport" ? (findTransport(value)?.name ?? value) : value;
+  };
   const values = field === "location" ? [] : [oldValue, newValue].filter((value) => value !== null); // 위도와 경도는 읽어도 알 수 없다
-  const changed = values.map((value) => (isDate ? dayText(value) : value)).join(" → ");
+  const changed = values.map(read).join(" → ");
   // 이름을 바꿨으면 전 이름과 새 이름이 이미 보인다
   const target = action === "UPDATE" && (targetType === "ROOM" || field === "name") ? "" : targetName;
   return {

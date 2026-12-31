@@ -22,6 +22,7 @@ const click = (name: string) => userEvent.click(screen.getByRole("button", { nam
 const pickDay = (day: number) => userEvent.click(screen.getByRole("button", { name: new RegExp(`월 ${day}일`) }));
 const nameField = () => screen.getByLabelText("회의실 이름");
 
+const noJourney = { departure: null, destination: null, transport: null };
 const createRoom = (
   <RoomDraft>
     <CreateRoomPage />
@@ -40,7 +41,7 @@ test("t07 이름만 적어도 만들어지고 그 회의실이 열린다", async
   accept({ id: 8, version: 1 });
   await click("회의실 만들기");
   expect(calls()).toEqual(["POST /api/rooms"]);
-  expect(sentBody()).toEqual({ name: "여수 밤바다", description: null, startDate: null, endDate: null });
+  expect(sentBody()).toEqual({ name: "여수 밤바다", description: null, startDate: null, endDate: null, ...noJourney });
   expect(router.replace).toHaveBeenCalledExactlyOnceWith("/rooms/8?created=1");
 });
 
@@ -68,7 +69,28 @@ test("달력에서 두 날을 고르면 설명과 함께 보낸다", async () =>
     description: "해운대 근처",
     startDate: "2027-01-30",
     endDate: "2027-02-02",
+    ...noJourney,
   });
+});
+
+test("출발지와 도착지와 교통수단을 고르면 미리 보기 티켓이 바뀌고 함께 보낸다", async () => {
+  await openCreate();
+  const ticket = () => screen.getByText("방장").closest("[aria-hidden]");
+  expect(ticket()).toHaveTextContent("회의실 이름방장출발지 미정도착지 미정날짜 미정1명미정");
+  await userEvent.type(nameField(), "부산");
+  await userEvent.selectOptions(screen.getByLabelText("출발지"), "서울");
+  await userEvent.selectOptions(screen.getByLabelText("도착지"), "부산");
+  await click("비행기");
+  await click("기차");
+  expect(screen.getByRole("button", { name: "비행기" })).toHaveAttribute("aria-pressed", "false");
+  expect(ticket()).toHaveTextContent("부산방장출발지 서울기차도착지 부산");
+  await click("기차"); // 한 번 더 누르면 정하지 않은 것으로 돌아간다
+  expect(ticket()).toHaveTextContent("출발지 서울도착지 부산");
+  await userEvent.selectOptions(screen.getByLabelText("출발지"), "미정");
+  await click("배");
+  accept({ id: 8, version: 1 });
+  await click("회의실 만들기");
+  expect(sentBody()).toMatchObject({ name: "부산", departure: null, destination: "부산", transport: "SHIP" });
 });
 
 test("t11 31일을 고르면 바로 알리고, 돌아오는 날만 다시 골라 30일로 줄일 수 있다", async () => {

@@ -72,6 +72,19 @@ test("적고 바로 닫아도 저장을 마친 뒤 닫힌다", async () => {
   expect(sentBody()).toEqual({ description: null }); // 비우면 null을 보낸다
 });
 
+test("출발지와 교통수단은 고르는 대로 저장한다", async () => {
+  render(screenOf(withRoom({ departure: "서울", destination: "독도", transport: "TRAIN" })));
+  await press("회의실 설정");
+  expect(screen.getByRole("button", { name: "기차" })).toHaveAttribute("aria-pressed", "true");
+  expect(screen.getByLabelText("도착지")).toHaveValue("독도"); // 목록에 없는 곳도 그대로 보인다
+  saved();
+  await userEvent.selectOptions(screen.getByLabelText("출발지"), "미정");
+  await press("배");
+  await press("닫기");
+  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  expect(sentBody()).toEqual({ departure: null, transport: "SHIP" });
+});
+
 test("이름을 비우면 저장하지 않고 알리고, 그대로 닫으면 원래 이름이 남는다", async () => {
   render(screenOf(state));
   await press("회의실 설정");

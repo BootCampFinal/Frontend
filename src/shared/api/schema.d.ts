@@ -508,6 +508,9 @@ export interface components {
             startDate?: string | null;
             /** Format: date */
             endDate?: string | null;
+            departure?: string | null;
+            destination?: string | null;
+            transport?: string | null;
         };
         ApiResponseRoomCreatedView: {
             success: boolean;
@@ -634,6 +637,9 @@ export interface components {
             startDate?: string | null;
             /** Format: date */
             endDate?: string | null;
+            departure?: string | null;
+            destination?: string | null;
+            transport?: string | null;
         };
         ApiResponseRoomEditedView: {
             success: boolean;
@@ -749,6 +755,11 @@ export interface components {
             startDate: string | null;
             /** Format: date */
             endDate: string | null;
+            departure: string | null;
+            destination: string | null;
+            transport: string | null;
+            /** Format: int32 */
+            memberCount: number;
             myRole: string;
             /** Format: date-time */
             updatedAt: string;
@@ -845,6 +856,9 @@ export interface components {
             startDate: string | null;
             /** Format: date */
             endDate: string | null;
+            departure: string | null;
+            destination: string | null;
+            transport: string | null;
             linkRole: string;
         };
         TagView: {

@@ -1,7 +1,16 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { checkPeriod, checkRoom, isTooLong, PeriodPicker, Ticket, type RoomErrors, type RoomValues } from "@/entities/room";
+import {
+  checkPeriod,
+  checkRoom,
+  isTooLong,
+  JourneyPicker,
+  PeriodPicker,
+  Ticket,
+  type RoomErrors,
+  type RoomValues,
+} from "@/entities/room";
 import { ApiError } from "@/shared/api";
 import { Dialog, DialogHeader, PrimaryButton, TextArea, TextField, WarningBox } from "@/shared/ui";
 import { createRoom } from "../api/create-room";
@@ -51,9 +60,11 @@ export function CreateRoomDialog({ onClose, onCreated }: Props) {
     setSending(true);
     setFailed(false);
     try {
-      const { startDate, endDate } = values;
-      const description = values.description.trim() || null;
-      const { id } = await createRoom({ name: values.name.trim(), description, startDate, endDate });
+      const { id } = await createRoom({
+        ...values,
+        name: values.name.trim(),
+        description: values.description.trim() || null,
+      });
       // 기다리는 동안 뒤로 갔으면 옮기지 않는다. 보낸 내용은 비워서 같은 회의실을 또 만들지 않게 하고, 그사이 새로 적은 것은 남긴다
       // 한계: 뒤의 목록에는 새로 고쳐야 보인다
       if (gone.current) setValues((now) => (now === values ? emptyRoom : now));
@@ -89,16 +100,17 @@ export function CreateRoomDialog({ onClose, onCreated }: Props) {
                 error={errors.name}
                 onChange={(event) => change({ name: event.target.value })}
               />
+              <JourneyPicker journey={values} onChange={change} />
               <TextArea
                 name="description"
                 label="설명"
                 placeholder="함께 볼 내용을 적어 주세요."
-                rows={3}
+                rows={2}
                 value={values.description}
                 error={errors.description}
                 onChange={(event) => change({ description: event.target.value })}
               />
-              <p className="text-caption text-ink-soft">설명과 날짜는 나중에 정해도 돼요.</p>
+              <p className="text-caption text-ink-soft">이름만 적어도 돼요. 나머지는 나중에 정해도 돼요.</p>
             </div>
             <div className="lg:w-[392px]">
               <PeriodPicker period={values} warning={errors.period} onChange={change} />
@@ -107,7 +119,7 @@ export function CreateRoomDialog({ onClose, onCreated }: Props) {
           {/* 미리 보기. 위에 적은 내용과 같아서 화면 읽기 프로그램은 건너뛴다 */}
           <div aria-hidden="true" className="-mx-5 bg-page px-5 py-3 sm:mx-0 sm:rounded-2xl sm:p-4">
             <div className="mx-auto max-w-[575px]">
-              <Ticket {...values} name={values.name.trim() || "회의실 이름"} myRole="OWNER" />
+              <Ticket {...values} name={values.name.trim() || "회의실 이름"} myRole="OWNER" memberCount={1} />
             </div>
           </div>
         </div>

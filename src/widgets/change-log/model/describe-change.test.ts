@@ -23,6 +23,12 @@ test("이름을 바꾼 것은 이름을 두 번 적지 않는다", () => {
   expect(say({ targetType: "ROOM", targetName: "부산", field: "endDate", oldValue: "2027-01-23", newValue: "2027-01-24" })).toBe("여행 종료일을 바꿨어요 | 1월 23일 토 → 1월 24일 일");
 });
 
+test("교통수단은 쉬운 이름으로 적는다", () => {
+  const room = { targetType: "ROOM", targetName: "부산" };
+  expect(say({ ...room, field: "transport", oldValue: "TRAIN", newValue: "PLANE" })).toBe("교통수단을 바꿨어요 | 기차 → 비행기");
+  expect(say({ ...room, field: "destination", newValue: "제주" })).toBe("도착지를 정했어요 | 제주");
+});
+
 test("위치는 숫자를 보여 주지 않는다", () => {
   expect(say({ targetType: "PLACE", field: "location", oldValue: "35.1,129.1", newValue: "35.2,129.2" })).toBe("후보지 위치를 바꿨어요 | 태종대");
 });
