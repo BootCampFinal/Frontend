@@ -3,6 +3,8 @@ import type { NextConfig } from "next";
 const backendUrl = process.env.BACKEND_URL ?? "http://localhost:8080";
 
 const nextConfig: NextConfig = {
+  // Docker 이미지에 실행에 필요한 파일만 담는다
+  output: "standalone",
   turbopack: {
     rules: { "*.css": { loaders: ["@tailwindcss/turbopack"] } },
   },
