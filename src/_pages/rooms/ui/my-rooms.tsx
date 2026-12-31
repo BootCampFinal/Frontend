@@ -2,39 +2,14 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import { fetchRooms, Ticket, type RoomSummary } from "@/entities/room";
-import { ApiError } from "@/shared/api";
+import { TicketLink, TicketLoading, useRooms, type RoomSummary } from "@/entities/room";
 import { PrimaryButton, PrimaryLink } from "@/shared/ui";
 import { EmptyRooms } from "./empty-rooms";
 
 /** 내 회의실 목록(S-02). */
 export function MyRooms() {
-  const [rooms, setRooms] = useState<RoomSummary[]>();
-  const [failed, setFailed] = useState(false);
-  const [tries, setTries] = useState(0);
-
-  useEffect(() => {
-    let gone = false;
-    fetchRooms().then(
-      (found) => {
-        if (!gone) setRooms(found);
-      },
-      (error) => {
-        // 로그인이 풀렸으면 LoginRedirect가 로그인 화면으로 보낸다
-        const loggedOut = error instanceof ApiError && error.code === "AUTH_REQUIRED";
-        if (!gone && !loggedOut) setFailed(true);
-      },
-    );
-    return () => {
-      gone = true;
-    };
-  }, [tries]);
-
-  function retry() {
-    setFailed(false);
-    setTries(tries + 1);
-  }
+  // 로그인하지 않았으면 LoginRedirect가 로그인 화면으로 보낸다
+  const { rooms, failed, retry } = useRooms();
 
   let content = <Loading />;
   if (failed) content = <LoadFailed onRetry={retry} />;
@@ -68,24 +43,20 @@ export function MyRooms() {
 }
 
 const grid = "grid grid-cols-1 gap-3.5 sm:gap-[22px] lg:grid-cols-2";
-const focusRing =
-  "rounded-[20px] transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy";
 
 function RoomList({ rooms }: { rooms: RoomSummary[] }) {
   return (
     <ul className={grid}>
       {rooms.map((room) => (
         <li key={room.id}>
-          <Link href={`/rooms/${room.id}`} className={`block h-full hover:brightness-[.98] ${focusRing}`}>
-            <Ticket {...room} />
-          </Link>
+          <TicketLink room={room} />
         </li>
       ))}
       <li className="max-sm:hidden">
         <Link
           href="/rooms/new"
           scroll={false}
-          className={`flex h-full min-h-[162px] items-center justify-center gap-3.5 border border-dashed border-ink-faint/50 text-left font-bold hover:bg-white ${focusRing}`}
+          className="flex h-full min-h-[162px] items-center justify-center gap-3.5 rounded-[20px] border border-dashed border-ink-faint/50 text-left font-bold transition hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy"
         >
           <Image src="/images/coral-map.svg" alt="" width={127} height={164} className="h-[114.8px] w-[88.9px]" />
           <span className="flex flex-col gap-[3px]">
@@ -103,14 +74,7 @@ function Loading() {
     <div role="status" className={grid}>
       <span className="sr-only">회의실을 불러오는 중이에요.</span>
       {[1, 2, 3, 4].map((key) => (
-        <div key={key} className="flex h-[146px] overflow-hidden rounded-[20px] bg-white sm:h-[162px]">
-          <div className="flex min-w-0 flex-1 flex-col justify-center gap-[15px] pr-4 pl-[22px] motion-safe:animate-pulse sm:pl-10">
-            <div className="h-4 w-[130px] rounded-lg bg-line/75" />
-            <div className="h-[30px] w-[270px] max-w-full rounded-lg bg-line/75" />
-            <div className="h-3.5 w-[170px] rounded-lg bg-line/75" />
-          </div>
-          <div className="w-[66px] shrink-0 bg-line/50 sm:w-[84px]" />
-        </div>
+        <TicketLoading key={key} />
       ))}
     </div>
   );

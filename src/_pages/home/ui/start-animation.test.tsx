@@ -22,7 +22,7 @@ afterEach(() => {
 
 const page = (
   <StrictMode>
-    <StartAnimation onEnd={() => {}}>
+    <StartAnimation>
       <button type="button">회의실</button>
     </StartAnimation>
   </StrictMode>

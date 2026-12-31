@@ -1,22 +1,28 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { useRooms } from "@/entities/room";
+import { MyNickname, TopMenu } from "@/widgets/top-menu";
+import { Hero } from "./hero";
+import { PhotoCredits } from "./photo-credits";
+import { RecentRooms } from "./recent-rooms";
 import { StartAnimation } from "./start-animation";
 
-const NEXT = "/rooms";
-
-/** 첫 주소. 홈을 만들 때까지는 시작 애니메이션이 끝나면 내 회의실로 보낸다. 로그인하지 않았으면 거기서 로그인 화면으로 간다. */
+/** 홈. 첫 주소이고 로그인하지 않아도 열린다. 회의실을 불러오지 못해도 소개 글과 「회의실 만들기」는 그대로 쓸 수 있다. */
 export function HomePage() {
-  const router = useRouter();
-
-  useEffect(() => router.prefetch(NEXT), [router]); // 애니메이션이 나오는 동안 미리 받아 둔다
+  const { rooms, failed, loggedOut, retry } = useRooms();
 
   return (
-    <StartAnimation onEnd={() => router.replace(NEXT)}>
-      <main className="min-h-dvh bg-page">
-        <h1 className="sr-only">미정(美定)</h1>
-      </main>
+    <StartAnimation>
+      <div className="flex min-h-dvh flex-col bg-page">
+        <TopMenu guest={loggedOut}>
+          <MyNickname />
+        </TopMenu>
+        <main className="flex flex-col lg:flex-1">
+          <Hero guest={loggedOut} />
+          {!loggedOut && <RecentRooms rooms={rooms} failed={failed} onRetry={retry} />}
+        </main>
+        <PhotoCredits />
+      </div>
     </StartAnimation>
   );
 }
