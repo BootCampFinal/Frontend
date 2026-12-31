@@ -77,3 +77,17 @@ test("회원가입으로 갈 때 돌아갈 주소를 잃지 않는다", () => {
   render(<LoginForm next="/invite/abc" />);
   expect(screen.getByRole("link", { name: "회원가입" })).toHaveAttribute("href", "/signup?next=%2Finvite%2Fabc");
 });
+
+test("소셜 로그인에 실패하고 돌아오면 알리고, 이메일로 해 보면 지운다", async () => {
+  render(<LoginForm socialError="LOGIN_FAILED" />);
+  const box = screen.getByText("로그인을 마치지 못했어요");
+  expect(screen.getByText(/다시 눌러 주세요/)).toBeInTheDocument();
+  await userEvent.click(button());
+  expect(box).not.toBeInTheDocument();
+});
+
+test("같은 이메일로 다르게 가입했으면 처음 가입한 방법을 쓰라고 알린다", () => {
+  render(<LoginForm socialError="CONFLICT" />);
+  expect(screen.getByText("이 이메일은 다른 방법으로 가입했어요")).toBeInTheDocument();
+  expect(screen.getByText("처음 가입한 방법으로 로그인해 주세요.")).toBeInTheDocument();
+});
