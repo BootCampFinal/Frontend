@@ -38,6 +38,12 @@ http://localhost:3000 을 연다. IntelliJ에서는 이 폴더를 열고 `packag
 - 지도를 띄울 주소를 그 앱의 JavaScript SDK 도메인에 등록해야 한다. 개발용은 `http://localhost:3000`이다.
 - 키는 빌드할 때 코드에 들어간다. 배포할 때는 빌드하는 곳에 이 환경변수를 넣는다.
 
+## Docker
+
+`Dockerfile`은 배포할 이미지를 만든다. 카카오맵 키는 `--build-arg NEXT_PUBLIC_KAKAO_MAP_KEY=...`로 넣는다. `.env.local`은 이미지에 들어가지 않는다.
+
+이 이미지는 화면만 맡는다. `/api`, `/oauth2`, `/login/oauth2`는 앞의 nginx나 ALB가 Backend로 보낸다. 서버와 DB까지 함께 켜는 방법은 Backend의 README에 있다.
+
 ## CSS와 테스트
 
 - CSS는 Tailwind CSS 4를 쓴다. 함께 쓰는 색과 글자 크기는 `src/_app/styles/globals.css`의 `@theme`에 이름을 붙여 둔다.
