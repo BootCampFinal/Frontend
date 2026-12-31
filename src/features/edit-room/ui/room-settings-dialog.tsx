@@ -2,14 +2,15 @@
 
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
-import { checkRoom, type RoomState } from "@/entities/room";
+import { checkRoom, JourneyPicker, type Journey, type RoomState } from "@/entities/room";
 import { textLength, tripText, useAutoSave, type SaveStatus } from "@/shared/lib";
 import { Dialog, DialogHeader, PrimaryButton, SaveSign, TextArea, TextField, WarningBox, type ToastContent } from "@/shared/ui";
 import { editRoom } from "../api/edit-room";
 
 type Texts = { name: string; description: string };
+type Values = Texts & Journey;
 
-const errorsOf = (texts: Texts) => checkRoom({ ...texts, startDate: null, endDate: null });
+const errorsOf = ({ name, description }: Texts) => checkRoom({ name, description, startDate: null, endDate: null });
 
 type Props = {
   /** 회의실 상태의 버전 */
@@ -25,24 +26,32 @@ type Props = {
   onClose: () => void;
 };
 
-/** 회의실 설정(S-07). 이름과 설명은 적는 대로 저장하고, 날짜는 다른 창에서 바꾼다. 열려 있는 동안에만 그린다. */
+/** 회의실 설정(S-07). 이름과 설명, 가는 길은 적거나 고르는 대로 저장하고, 날짜는 다른 창에서 바꾼다. 열려 있는 동안에만 그린다. */
 export function RoomSettingsDialog({ version, room, onStatus, onToast, onChanged, onPeriod, onDelete, onClose }: Props) {
   const nameInput = useRef<HTMLInputElement>(null);
   const gone = useRef(false);
   const [closing, setClosing] = useState(false); // 닫으려고 저장이 끝나기를 기다리는 중
-  const { values, status, failed, change, typingIn, flush, retry, stop } = useAutoSave<Texts>({
-    saved: { name: room.name, description: room.description ?? "" },
+  const { values, status, failed, change, typingIn, flush, retry, stop } = useAutoSave<Values>({
+    saved: {
+      name: room.name,
+      description: room.description ?? "",
+      departure: room.departure,
+      destination: room.destination,
+      transport: room.transport,
+    },
     version,
-    canSave: (name, value) => !errorsOf({ name: "이름", description: "", [name]: value })[name],
-    async save({ name, description }) {
+    canSave: (name, value) =>
+      (name !== "name" && name !== "description") || !errorsOf({ name: "이름", description: "", [name]: value })[name],
+    async save({ name, description, ...journey }) {
       try {
         const changes = {
+          ...journey,
           ...(name !== undefined && { name: name.trim() }),
           ...(description !== undefined && { description: description.trim() || null }),
         };
         return (await editRoom(room.id, changes)).version;
       } catch (error) {
-        if (gone.current) onToast({ text: "회의실 이름과 설명을 저장하지 못했어요" });
+        if (gone.current) onToast({ text: "회의실 설정을 저장하지 못했어요" });
         throw error;
       } finally {
         onChanged(); // 실패했을 때도 받는다. 그사이 권한이 바뀌었을 수 있다
@@ -116,6 +125,12 @@ export function RoomSettingsDialog({ version, room, onStatus, onToast, onChanged
           onChange={(event) => change("description", event.target.value)}
           {...typingIn("description")}
           style={{ height: 96 }}
+        />
+        <JourneyPicker
+          journey={values}
+          onChange={(changed) => {
+            for (const name of Object.keys(changed) as (keyof Journey)[]) change(name, changed[name] ?? null);
+          }}
         />
         {failed && (
           <>

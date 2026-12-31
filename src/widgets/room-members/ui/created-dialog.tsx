@@ -23,7 +23,7 @@ export function CreatedDialog({ room, onClose }: { room: RoomState["room"]; onCl
           회의실을 만들었어요
         </h2>
         <div className="shrink-0 sm:hidden">
-          <Ticket {...room} myRole="OWNER" />
+          <Ticket {...room} myRole="OWNER" memberCount={1} />
         </div>
         <p className="mt-1.5 text-panel font-bold text-ink-strong sm:hidden">이제 일행을 불러 볼까요?</p>
         <p className="text-body break-keep text-ink-soft sm:hidden">
