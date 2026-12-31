@@ -1,10 +1,12 @@
 export { fetchInvite, type Invite, type LinkRole } from "./api/fetch-invite";
-export { fetchRooms, type RoomSummary } from "./api/fetch-rooms";
+export { type RoomSummary } from "./api/fetch-rooms";
 export { canEdit } from "./model/can-edit";
 export { checkPeriod, checkRoom, isTooLong, type RoomErrors, type RoomValues } from "./model/check-room";
 export { type RoomState } from "./model/follow-room";
 export { memberColor, saveMemberTheme, themeColors, useMemberColor, useMemberTheme, type MemberTheme } from "./model/member-color";
 export { ROLE_NAMES, type Role } from "./model/roles";
 export { useRoomState } from "./model/use-room-state";
+export { useRooms } from "./model/use-rooms";
 export { PeriodPicker } from "./ui/period-picker";
 export { Ticket } from "./ui/ticket";
+export { TicketLink, TicketLoading } from "./ui/ticket-link";
