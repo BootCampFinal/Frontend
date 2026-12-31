@@ -30,10 +30,10 @@ export function InviteScreen({ code }: { code: string }) {
     setTries(tries + 1);
   }
 
-  const loginHref = entryPath("/login", `/i/${code}`);
+  const returnTo = `/i/${code}`;
   switch (result?.kind) {
     case "expired":
-      return <InviteExpired loginHref={result.loggedOut ? loginHref : undefined} />;
+      return <InviteExpired loginHref={result.loggedOut ? entryPath("/login", returnTo) : undefined} />;
     case "missing":
       return <InviteNotFound />;
     case "full":
@@ -41,6 +41,6 @@ export function InviteScreen({ code }: { code: string }) {
     case "failed":
       return <InviteLoadFailed onRetry={retry} />;
     default:
-      return <InviteCard roomName={result?.kind === "invited" ? result.roomName : undefined} loginHref={loginHref} />;
+      return <InviteCard roomName={result?.kind === "invited" ? result.roomName : undefined} returnTo={returnTo} />;
   }
 }

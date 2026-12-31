@@ -1,14 +1,12 @@
-import { SkipIfLoggedIn } from "@/entities/user";
-import { LoginForm } from "@/features/login";
 import { safeReturnTo } from "@/shared/lib";
+import { LoginEntry } from "./login-entry";
 
 export async function LoginPage({ searchParams }: PageProps<"/login">) {
-  const next = safeReturnTo((await searchParams).next);
+  const { next, error } = await searchParams;
 
   return (
     <main className="flex min-h-dvh items-center justify-center px-6 py-10">
-      <SkipIfLoggedIn next={next} />
-      <LoginForm next={next} />
+      <LoginEntry next={next === undefined ? undefined : safeReturnTo(next)} error={error?.toString()} />
     </main>
   );
 }
