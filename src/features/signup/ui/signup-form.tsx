@@ -11,7 +11,8 @@ import { explainSignupFailure } from "../model/explain-signup-failure";
 
 const empty = { email: "", password: "", passwordAgain: "", nickname: "" };
 
-export function SignupForm({ next }: { next?: string }) {
+/** onSignup은 가입을 마쳤을 때 불린다. */
+export function SignupForm({ next, onSignup }: { next?: string; onSignup?: () => void }) {
   const router = useRouter();
   const returnTo = safeReturnTo(next);
   const { values, field, submit, sending, message } = useForm(
@@ -20,6 +21,7 @@ export function SignupForm({ next }: { next?: string }) {
     async ({ email, password, nickname }) => {
       await signup({ email: email.trim(), password, nickname: nickname.trim() });
       router.replace(returnTo);
+      onSignup?.();
     },
     explainSignupFailure,
   );
